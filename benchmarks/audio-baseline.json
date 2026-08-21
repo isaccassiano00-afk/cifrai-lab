@@ -1,0 +1,16 @@
+{
+  "fixture": "synthetic-g-major-v1",
+  "recordedAt": "2026-08-21",
+  "sampleRate": 48000,
+  "framesProcessed": 95,
+  "minimumDetectedNotes": 6,
+  "openingNotes": ["G4", "A4", "B4"],
+  "expectedPrimaryKey": "G maior",
+  "averagePitchIntervalMs": 42.666666666666664,
+  "referenceMachine": {
+    "runtime": "Node.js 22.23.1 on macOS x64",
+    "averageProcessingMs": 4.57,
+    "maxProcessingMs": 11.55
+  },
+  "notes": "Tempos sao referencias historicas, nao limites de CI. Compare-os no mesmo hardware antes e depois de uma alteracao critica."
+}

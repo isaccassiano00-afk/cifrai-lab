@@ -1,0 +1,28 @@
+# Dependencias e artefatos
+node_modules/
+dist/
+dev-dist/
+coverage/
+.npm-cache/
+.vite/
+*.tsbuildinfo
+
+# Ambiente local e segredos
+.env
+.env.*
+!.env.example
+*.local
+.cert/
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+secrets/
+
+# Saidas locais e arquivos do sistema
+outputs/
+*.log
+npm-debug.log*
+.DS_Store
