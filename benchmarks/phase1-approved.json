@@ -1,0 +1,23 @@
+{
+  "phase": "phase1-approved",
+  "recordedAt": "2026-08-22",
+  "sourceCommit": "dd40cb4b7681e0edcdc7e90db4a24a92dc1ea47f",
+  "realDeviceValidation": "approved-by-user",
+  "testSuite": {
+    "testFilesPassed": 8,
+    "testsPassed": 26,
+    "testsFailed": 0
+  },
+  "audioBenchmark": {
+    "fixture": "synthetic-g-major-v1",
+    "framesProcessed": 95,
+    "detectedNotes": 7,
+    "openingNotes": ["G4", "A4", "B4"],
+    "primaryKey": "G maior",
+    "averagePitchIntervalMs": 42.666666666666664,
+    "averageProcessingMs": 4.982752642105262,
+    "maxProcessingMs": 11.923403999999948
+  },
+  "runtime": "Node.js 22.23.1 on macOS 15.7.7 x64",
+  "notes": "Checkpoint funcional aprovado antes do início da Fase 2. Tempos de benchmark só devem ser comparados no mesmo hardware e sem carga concorrente."
+}
