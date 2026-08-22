@@ -74,7 +74,7 @@ O protocolo completo está em [`docs/testing-protocol.md`](docs/testing-protocol
 
 ## Desenvolvimento e deploy
 
-- `develop` é a branch de desenvolvimento e homologação; pushes aprovados nela alimentam `lab.atqia.com.br`.
+- `develop` é a branch de desenvolvimento e homologação; pushes aprovados nela alimentam `cifrailab.atqia.com.br`.
 - `main` é estável e não recebe promoção automática. A integração de produção só deve ser criada quando houver solicitação explícita.
 - o build de deploy usa o [`Dockerfile`](Dockerfile), serve os arquivos estáticos por Nginx na porta 80 e expõe `/healthz`;
 - variáveis e segredos ficam fora do Git, em `.env` local ou nas variáveis do Coolify;

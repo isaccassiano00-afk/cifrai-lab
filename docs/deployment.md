@@ -38,7 +38,7 @@ Crie uma única aplicação de homologação com estes valores:
 | Dockerfile | `/Dockerfile` |
 | Base directory | `/` |
 | Port Exposes | `80` |
-| Domain | `https://lab.atqia.com.br` |
+| Domain | `https://cifrailab.atqia.com.br` |
 | Healthcheck path | `/healthz` |
 | Expected status | `200` |
 | Auto Deploy | ativado |
