@@ -1,16 +1,18 @@
 # Roadmap
 
-O avanço depende de evidência da fase anterior. Somente a Fase 1 está implementada.
+O avanço depende de evidência da fase anterior. A Fase 1 foi aprovada em dispositivo real e está protegida pela tag `phase1-approved`.
 
 ## FASE 1 — Pitch + tonalidade
 
 PWA local, análise monofônica em tempo real, estabilização, eventos melódicos, tonalidade progressiva, diagnóstico, laboratório e protocolo em celulares.
 
-**Gate:** demonstrar estabilidade, erro de cents aceitável, sequência coerente, baixa latência e comportamento mensurável em iPhone e Android. Resultado negativo também é uma conclusão válida.
+**Status:** aprovado em dispositivo real. Baseline funcional e de desempenho preservado para detectar regressões.
 
 ## FASE 2 — Reconhecimento de melodia
 
-Corpus rotulado e comparação por intervalos, pitch contour, relative pitch e Dynamic Time Warping, independente da tonalidade. Embeddings apenas se o baseline justificar.
+Biblioteca local, representação relativa e subsequence DTW ponderado por intervalos, contorno e duração relativa. O baseline sintético está implementado; a aprovação depende do protocolo com pessoas e dispositivos reais. Embeddings continuam fora de escopo até que o baseline determinístico seja medido.
+
+**Gate:** identificar a referência correta em outro tom, outro andamento e começando no meio, medindo Top-1/Top-3, falso positivo, tempo até identificação e estabilidade.
 
 ## FASE 3 — Identificação da música
 

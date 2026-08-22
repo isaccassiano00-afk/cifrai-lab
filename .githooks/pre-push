@@ -4,9 +4,21 @@ set -eu
 echo "[pre-push] Verificando segredos, lint, tipos, testes e build..."
 npm run validate
 
-changed_files="$(git diff --name-only '@{upstream}...HEAD' 2>/dev/null || git diff-tree --no-commit-id --name-only -r HEAD)"
+upstream="$(git rev-parse --verify '@{upstream}' 2>/dev/null || true)"
+if [ -n "$upstream" ]; then
+  comparison_base="$upstream"
+else
+  comparison_base="$(git merge-base HEAD origin/develop 2>/dev/null || git rev-list --max-parents=0 HEAD)"
+fi
+changed_files="$(git diff --name-only "$comparison_base"...HEAD)"
 if printf '%s\n' "$changed_files" | grep -Eq '^(src/audio/|src/music/|src/types/(audio|music)\.ts|vite\.config\.ts|package(-lock)?\.json$)'; then
   echo "[pre-push] Alteracao critica do motor musical detectada."
   npm run test:audio
   npm run benchmark:audio
+fi
+
+if printf '%s\n' "$changed_files" | grep -Eq '^(src/melody/|src/types/melodyMatching\.ts|package(-lock)?\.json$)'; then
+  echo "[pre-push] Alteracao critica do reconhecimento melodico detectada."
+  npm run test:melody
+  npm run benchmark:melody
 fi

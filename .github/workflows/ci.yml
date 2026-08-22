@@ -44,6 +44,12 @@ jobs:
       - name: Tests
         run: npm test
 
+      - name: Audio engine baseline
+        run: npm run benchmark:audio
+
+      - name: Melody matching baseline
+        run: npm run benchmark:melody
+
       - name: Production build
         run: npm run build
 

@@ -1,0 +1,49 @@
+{
+  "fixture": "synthetic-subsequence-transposition-v1",
+  "recordedAt": "2026-08-22",
+  "runtime": "Node.js 22.23.1 on macOS 15.7.7 x64",
+  "algorithm": "weighted-subsequence-dtw-on-intervals",
+  "queryVariants": [
+    "same-fragment",
+    "transposed-plus-7",
+    "tempo-times-1.8",
+    "one-substitution",
+    "one-extra-repeat"
+  ],
+  "minimumQueryEvents": 5,
+  "runs": [
+    {
+      "referenceCount": 10,
+      "averageMelodyLength": 12,
+      "queryCount": 5,
+      "iterations": 20,
+      "averageMatchingMs": 0.30684162999999987,
+      "heapDeltaBytes": 1245224,
+      "serializedLibraryBytes": 82402,
+      "top1Accuracy": 1,
+      "top3Accuracy": 1,
+      "correctScore": 0.9541003789560447,
+      "correctPositionZeroBased": [3, 8],
+      "marginToSecond": 0.2937232470703304,
+      "firstIdentificationAtEvents": 5,
+      "falsePositiveRate": 0
+    },
+    {
+      "referenceCount": 100,
+      "averageMelodyLength": 12,
+      "queryCount": 5,
+      "iterations": 20,
+      "averageMatchingMs": 1.75874326,
+      "heapDeltaBytes": 5683168,
+      "serializedLibraryBytes": 826048,
+      "top1Accuracy": 1,
+      "top3Accuracy": 1,
+      "correctScore": 0.9541003789560447,
+      "correctPositionZeroBased": [3, 8],
+      "marginToSecond": 0.2579762075143003,
+      "firstIdentificationAtEvents": 5,
+      "falsePositiveRate": 0
+    }
+  ],
+  "interpretation": "Resultados controlados e sintéticos, não aprovação em canto humano. Heap delta inclui ruído do runtime; serializedLibraryBytes é a medida determinística do volume persistido."
+}

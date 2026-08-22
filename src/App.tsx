@@ -3,11 +3,14 @@ import { AppHeader } from './components/AppHeader'
 import { usePwaInstall } from './hooks/usePwaInstall'
 import { HomePage } from './pages/HomePage'
 import { LabPage } from './pages/LabPage'
+import { MelodiesPage } from './pages/MelodiesPage'
 
-type Route = '/' | '/lab'
+export type Route = '/' | '/lab' | '/melodies'
 
 function currentRoute(): Route {
-  return window.location.pathname === '/lab' ? '/lab' : '/'
+  if (window.location.pathname === '/lab') return '/lab'
+  if (window.location.pathname === '/melodies') return '/melodies'
+  return '/'
 }
 
 export default function App() {
@@ -29,10 +32,10 @@ export default function App() {
   return (
     <div className="app-shell">
       <AppHeader route={route} onNavigate={navigate} onInstall={() => void pwa.install()} showInstall={pwa.canInstall} />
-      {route === '/lab' ? <LabPage /> : <HomePage />}
+      {route === '/lab' ? <LabPage /> : route === '/melodies' ? <MelodiesPage /> : <HomePage />}
       <footer>
         <span>CifrAI Lab · codinome de desenvolvimento</span>
-        <span>Fase 1 · processamento local</span>
+        <span>Fases 1–2 · processamento local</span>
       </footer>
       {pwa.showIosHelp && (
         <div className="modal-backdrop" role="presentation" onClick={() => pwa.setShowIosHelp(false)}>

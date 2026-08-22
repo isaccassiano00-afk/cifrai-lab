@@ -42,6 +42,17 @@ Antes de substituir uma implementação funcional:
 
 Tempos variam entre máquinas e não são usados como limite rígido no CI. As métricas funcionais são verificadas automaticamente.
 
+## Alterações críticas de matching melódico
+
+Mudanças em normalização, pesos, custos, limiares, alinhamento ou formato persistido exigem:
+
+```bash
+npm run test:melody
+npm run benchmark:melody
+```
+
+Compare o ranking, posição da subsequência, score correto, margem, falso positivo e tempo com `benchmarks/melody-matching-baseline.json`. Resultados sintéticos não substituem o protocolo de canto humano.
+
 ## Segredos
 
 Nunca versione `.env`, tokens, senhas, chaves, certificados privados ou arquivos em `secrets/`. Use `.env.example` apenas para nomes de variáveis e exemplos não sensíveis. No deploy, cadastre valores reais diretamente no Coolify.
