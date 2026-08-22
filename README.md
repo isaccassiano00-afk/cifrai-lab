@@ -2,7 +2,7 @@
 
 > **CifrAI Lab é apenas um codinome de desenvolvimento.** Este repositório não define nome, marca ou identidade visual do produto final.
 
-Proof of Concept instalável para medir, no próprio dispositivo, a viabilidade de detectar pitch vocal e estimar tonalidade em tempo real. Não há backend, login, transmissão ou gravação de áudio.
+Proof of Concept instalável para medir, no próprio dispositivo, análise vocal em tempo real e matching de melodias cadastradas localmente. Não há backend, login, transmissão ou gravação de áudio.
 
 ## O que está implementado
 
@@ -17,6 +17,10 @@ Proof of Concept instalável para medir, no próprio dispositivo, a viabilidade 
 - laboratório em `/lab` para WAV, MP3 compatível com o navegador e sinal sintético;
 - manifest, service worker, cache do shell e ícones temporários de PWA;
 - testes unitários do motor musical e do detector de pitch.
+- representação melódica derivada por intervalos, contorno e duração relativa;
+- biblioteca local de referências em IndexedDB, com cadastro por microfone e importação/exportação JSON;
+- reconhecimento progressivo transposition-invariant por subsequence DTW;
+- ranking, margem, posição na referência, transposição estimada e painel de debug do matching.
 
 ## Executar
 
@@ -34,6 +38,15 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
+```
+
+Validações específicas das camadas críticas:
+
+```bash
+npm run test:audio
+npm run benchmark:audio
+npm run test:melody
+npm run benchmark:melody
 ```
 
 `npm run validate` executa a verificação de segredos rastreados e as quatro validações acima. O hook versionado de pre-push usa esse comando e deve ser ativado uma vez em cada clone com `npm run prepare:git`.
@@ -70,6 +83,8 @@ Sem arquivos em `.cert`, `npm run dev:https` usa um certificado autoassinado de 
 3. Inicie uma sessão com o cenário correto, cante uma sequência por 10–20 s, encerre e exporte o JSON.
 4. Repita no iPhone e Android, comparando `averageProcessingMs`, `averagePitchIntervalMs`, sequência e confiança.
 
+Na rota `/melodies`, cadastre referências cantadas, confira a sequência normalizada e use **Reconhecer** para testar outro tom, andamento e ponto inicial. O protocolo da Fase 2 está em [`docs/phase2-testing-protocol.md`](docs/phase2-testing-protocol.md).
+
 O protocolo completo está em [`docs/testing-protocol.md`](docs/testing-protocol.md).
 
 ## Desenvolvimento e deploy
@@ -79,6 +94,7 @@ O protocolo completo está em [`docs/testing-protocol.md`](docs/testing-protocol
 - o build de deploy usa o [`Dockerfile`](Dockerfile), serve os arquivos estáticos por Nginx na porta 80 e expõe `/healthz`;
 - variáveis e segredos ficam fora do Git, em `.env` local ou nas variáveis do Coolify;
 - alterações críticas do motor musical exigem `npm run test:audio` e `npm run benchmark:audio`, além da validação normal.
+- alterações no matcher exigem `npm run test:melody` e `npm run benchmark:melody`.
 
 O fluxo completo, as configurações exatas do Coolify e o procedimento de rollback estão em [`docs/deployment.md`](docs/deployment.md). Regras de contribuição estão em [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
@@ -108,3 +124,5 @@ Detalhes e fontes: [`docs/mobile-audio-limitations.md`](docs/mobile-audio-limita
 - [`docs/mobile-audio-limitations.md`](docs/mobile-audio-limitations.md)
 - [`docs/roadmap.md`](docs/roadmap.md)
 - [`docs/deployment.md`](docs/deployment.md)
+- [`docs/melody-matching.md`](docs/melody-matching.md)
+- [`docs/phase2-testing-protocol.md`](docs/phase2-testing-protocol.md)
