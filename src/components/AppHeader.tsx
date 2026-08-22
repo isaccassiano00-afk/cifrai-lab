@@ -1,6 +1,8 @@
+import type { Route } from '../App'
+
 interface AppHeaderProps {
-  route: '/' | '/lab'
-  onNavigate: (path: '/' | '/lab') => void
+  route: Route
+  onNavigate: (path: Route) => void
   onInstall: () => void
   showInstall: boolean
 }
@@ -13,8 +15,9 @@ export function AppHeader({ route, onNavigate, onInstall, showInstall }: AppHead
         <span><strong>CifrAI</strong> Lab <small>codinome</small></span>
       </button>
       <nav aria-label="Navegação principal">
-        <button className={route === '/' ? 'nav-active' : ''} onClick={() => onNavigate('/')}>Ao vivo</button>
+        <button className={route === '/' ? 'nav-active' : ''} onClick={() => onNavigate('/')}>Fase 1 — Análise</button>
         <button className={route === '/lab' ? 'nav-active' : ''} onClick={() => onNavigate('/lab')}>Laboratório</button>
+        <button className={route === '/melodies' ? 'nav-active' : ''} onClick={() => onNavigate('/melodies')}>Fase 2 — Melodias</button>
         {showInstall && <button className="install-link" onClick={onInstall}>Instalar</button>}
       </nav>
     </header>
