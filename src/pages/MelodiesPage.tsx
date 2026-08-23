@@ -95,7 +95,7 @@ export function MelodiesPage() {
     setCaptured(null)
     analysis.reset()
     setCapturing(true)
-    await analysis.start()
+    setCapturing(await analysis.start())
   }
 
   const finishCapture = async () => {
@@ -160,7 +160,7 @@ export function MelodiesPage() {
     setMessage(null)
     analysis.reset()
     setRecognizing(true)
-    await analysis.start()
+    setRecognizing(await analysis.start())
   }
 
   const stopRecognition = async () => {

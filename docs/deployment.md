@@ -63,7 +63,7 @@ Isso mantém o arquivo empacotado do AudioWorklet sob `/assets/*.js` com JavaScr
 
 ## Variáveis e segredos
 
-Hoje a aplicação não exige variável de ambiente. Quando uma for necessária:
+A aplicação funciona sem variáveis. Nome interno, gate administrativo local e módulos podem ser configurados com as chaves documentadas em `.env.example`. Valores `VITE_*` são públicos no bundle e nunca devem ser usados como segredos reais.
 
 1. documente somente o nome e um valor fictício em `.env.example`;
 2. mantenha `.env` real fora do Git;

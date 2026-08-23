@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react'
 import { analyzeSamples, createSyntheticMelody, type OfflineAnalysisResult } from '../audio/offlineAnalyzer'
 import { HistoryStrip } from '../components/HistoryStrip'
+import { DiagnosticsTabs } from '../components/DiagnosticsTabs'
 import { KeyPanel } from '../components/KeyPanel'
 import { PitchDisplay } from '../components/PitchDisplay'
 import type { KeyEstimate, MelodyNote, MusicalPitch } from '../types/music'
 import { downloadJson } from '../utils/download'
+import { useSongLibrary } from '../hooks/useSongLibrary'
 
 const EMPTY_KEY: KeyEstimate = { status: 'insufficient', primary: null, alternatives: [], evidenceMs: 0, noteCount: 0 }
 
@@ -20,6 +22,7 @@ function audioBufferToMono(buffer: AudioBuffer): Float32Array {
 }
 
 export function LabPage() {
+  const library = useSongLibrary()
   const [isAnalyzing, setAnalyzing] = useState(false)
   const [progress, setProgress] = useState(0)
   const [pitch, setPitch] = useState<MusicalPitch | null>(null)
@@ -107,6 +110,7 @@ export function LabPage() {
       </section>
       <HistoryStrip notes={notes} />
       {result && (
+        <>
         <section className="panel lab-result">
           <div className="section-heading"><div><p className="eyebrow">Resultado</p><h2>Métricas do processamento offline</h2></div></div>
           <div className="result-metrics">
@@ -117,6 +121,8 @@ export function LabPage() {
           </div>
           <button className="button-quiet" onClick={() => downloadJson('cifrai-lab-analysis.json', result)}>Exportar resultado JSON</button>
         </section>
+        <DiagnosticsTabs result={result} songs={library.songs} />
+        </>
       )}
     </main>
   )

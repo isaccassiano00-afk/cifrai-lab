@@ -4,7 +4,7 @@ export function KeyPanel({ estimate }: { estimate: KeyEstimate }) {
   const primary = estimate.primary
   return (
     <section className="panel key-panel">
-      <p className="eyebrow">Tonalidade provável</p>
+      <p className="eyebrow">Centro tonal provável</p>
       {estimate.status === 'insufficient' || !primary ? (
         <div className="key-waiting">
           <strong>Analisando…</strong>

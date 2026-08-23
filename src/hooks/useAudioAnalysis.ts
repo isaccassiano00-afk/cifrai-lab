@@ -3,7 +3,10 @@ import { AudioAnalysisEngine } from '../audio/audioEngine'
 import type { AnalysisSnapshot } from '../types/audio'
 
 const engine = new AudioAnalysisEngine()
-const startEngine = () => engine.start()
+const startEngine = async () => {
+  await engine.start()
+  return engine.getSnapshot().status === 'listening'
+}
 const stopEngine = () => engine.stop()
 const resetEngine = () => engine.resetAnalysis()
 

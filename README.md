@@ -2,7 +2,7 @@
 
 > **CifrAI Lab é apenas um codinome de desenvolvimento.** Este repositório não define nome, marca ou identidade visual do produto final.
 
-Proof of Concept instalável para medir, no próprio dispositivo, análise vocal em tempo real e matching de melodias cadastradas localmente. Não há backend, login, transmissão ou gravação de áudio.
+Produto experimental instalável para cadastrar música própria e testar o fluxo local `voz → reconhecimento → tom executado → Live → cifra transposta → rearmonização`. Não há backend, transmissão ou gravação de áudio. Resultados de matching/Live continuam experimentais até validação humana.
 
 ## O que está implementado
 
@@ -21,6 +21,12 @@ Proof of Concept instalável para medir, no próprio dispositivo, análise vocal
 - biblioteca local de referências em IndexedDB, com cadastro por microfone e importação/exportação JSON;
 - reconhecimento progressivo transposition-invariant por subsequence DTW;
 - ranking, margem, posição na referência, transposição estimada e painel de debug do matching.
+- modelo `Song`/`SongVersion` com melodia, harmonia, seções, tempo e proveniência;
+- cadastro manual, microfone, JSON, MIDI e MusicXML em `/admin/library`;
+- home de produto, fluxo `/listen`, biblioteca `/library`, Live `/live` e rearmonização `/reharmonize`;
+- performance key derivada da música reconhecida + transposição, prioritária sobre centro tonal livre;
+- parser/transposição de acordes, slash chords, enharmonia e Melody Guard;
+- feature flags e diagnostics Pitch/Melody/Key/Recognition/Alignment/Live/Harmony.
 
 ## Executar
 
@@ -47,6 +53,8 @@ npm run test:audio
 npm run benchmark:audio
 npm run test:melody
 npm run benchmark:melody
+npm run test:product
+npm run benchmark
 ```
 
 `npm run validate` executa a verificação de segredos rastreados e as quatro validações acima. O hook versionado de pre-push usa esse comando e deve ser ativado uma vez em cada clone com `npm run prepare:git`.
@@ -78,10 +86,11 @@ Sem arquivos em `.cert`, `npm run dev:https` usa um certificado autoassinado de 
 
 ## Como testar
 
-1. Abra `/lab` e rode o sinal sintético. Ele valida o pipeline sem acústica ou microfone.
-2. Na tela ao vivo, inicie o microfone e sustente A4, depois C4 e E4.
-3. Inicie uma sessão com o cenário correto, cante uma sequência por 10–20 s, encerre e exporte o JSON.
-4. Repita no iPhone e Android, comparando `averageProcessingMs`, `averagePitchIntervalMs`, sequência e confiança.
+1. Abra `/admin/library` e carregue o dataset técnico ou cadastre conteúdo próprio.
+2. Abra `/lab` e rode o sinal sintético. As tabs expõem as camadas internas.
+3. Abra `/listen`, cante a referência em outro tom e aguarde score/margem suficientes.
+4. Abra Live e teste nota sustentada, aceleração, pausa, retomada e repetição.
+5. Abra Rearmonizar e confira `SAFE`/`TENSION`; `CONFLICT` não é aplicado.
 
 Na rota `/melodies`, cadastre referências cantadas, confira a sequência normalizada e use **Reconhecer** para testar outro tom, andamento e ponto inicial. O protocolo da Fase 2 está em [`docs/phase2-testing-protocol.md`](docs/phase2-testing-protocol.md).
 
@@ -126,3 +135,12 @@ Detalhes e fontes: [`docs/mobile-audio-limitations.md`](docs/mobile-audio-limita
 - [`docs/deployment.md`](docs/deployment.md)
 - [`docs/melody-matching.md`](docs/melody-matching.md)
 - [`docs/phase2-testing-protocol.md`](docs/phase2-testing-protocol.md)
+- [`docs/architecture-v2.md`](docs/architecture-v2.md)
+- [`docs/melody-engine.md`](docs/melody-engine.md)
+- [`docs/song-matching.md`](docs/song-matching.md)
+- [`docs/transposition-detection.md`](docs/transposition-detection.md)
+- [`docs/live-tracking.md`](docs/live-tracking.md)
+- [`docs/reharmonization.md`](docs/reharmonization.md)
+- [`docs/library-format.md`](docs/library-format.md)
+- [`docs/copyright-and-content.md`](docs/copyright-and-content.md)
+- [`docs/testing.md`](docs/testing.md)

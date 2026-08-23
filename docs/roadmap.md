@@ -16,20 +16,20 @@ Biblioteca local, representação relativa e subsequence DTW ponderado por inter
 
 ## FASE 3 — Identificação da música
 
-Busca de candidatos a partir da melodia, com avaliação de precision/recall e rejeição de desconhecidos.
+Fingerprint, shortlist, DTW, ranking e histerese implementados. **Status: BETA sintético; rejeição real de desconhecidos pendente.**
 
 ## FASE 4 — Banco musical estruturado
 
-Modelo versionado de músicas, seções, melodias, tons e proveniência/licenciamento.
+Modelo versionado, IndexedDB, JSON, MIDI, MusicXML, microfone e editor manual implementados. **Status: EXPERIMENTAL.**
 
 ## FASE 5 — Cifra + transposição
 
-Cifras estruturadas e transposição para o tom observado, com enharmonia coerente.
+Timeline harmônica, parser de símbolos/slash chords, transposição e enharmonia implementados. **Status: BETA para símbolos cobertos.**
 
 ## FASE 6 — Live Music Tracking
 
-Alinhamento temporal com posição na música, acorde atual e próximo acorde, tolerante a pausas e mudanças de andamento.
+Rolling alignment, tempo adaptativo, pausa, salto/repetição, recuperação e controles manuais implementados. **Status: EXPERIMENTAL; ground truth real pendente.**
 
 ## FASE 7 — Rearmonizador
 
-Motor condicionado por melodia, tonalidade, função harmônica e contexto estilístico, avaliado musicalmente antes de qualquer automação generativa.
+Motor simbólico e Melody Guard implementados sem LLM. **Status: EXPERIMENTAL; validade musical humana pendente.**
