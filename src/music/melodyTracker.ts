@@ -19,11 +19,20 @@ export interface MelodyTrackerOptions {
   maxHistory?: number
 }
 
+export interface RejectedMelodyEvent {
+  timestamp: number
+  durationMs: number
+  midi: number
+  note: string
+  reason: 'transient-too-short'
+}
+
 export class MelodyTracker {
   private readonly minimumDurationMs: number
   private readonly releaseMs: number
   private readonly maxHistory: number
   private history: MelodyNote[] = []
+  private rejected: RejectedMelodyEvent[] = []
   private active: ActiveNote | null = null
 
   constructor(options: MelodyTrackerOptions = {}) {
@@ -69,8 +78,13 @@ export class MelodyTracker {
     return snapshot
   }
 
+  getRejectedEvents(): RejectedMelodyEvent[] {
+    return [...this.rejected]
+  }
+
   reset(): void {
     this.history = []
+    this.rejected = []
     this.active = null
   }
 
@@ -107,7 +121,18 @@ export class MelodyTracker {
   private finishActive(): MelodyNote | null {
     const completed = this.snapshotActive()
     this.active = null
-    if (!completed || completed.durationMs < this.minimumDurationMs) return null
+    if (!completed) return null
+    if (completed.durationMs < this.minimumDurationMs) {
+      this.rejected.push({
+        timestamp: completed.timestamp,
+        durationMs: completed.durationMs,
+        midi: completed.midi,
+        note: completed.note,
+        reason: 'transient-too-short',
+      })
+      if (this.rejected.length > this.maxHistory) this.rejected.shift()
+      return null
+    }
     this.history.push(completed)
     if (this.history.length > this.maxHistory) this.history.shift()
     return completed

@@ -53,7 +53,9 @@ export interface MelodyMatchResult {
   matchedStartIndex: number
   matchedEndIndex: number
   estimatedTransposition: number
+  transpositionConfidence: number
   normalizedCost: number
+  alignmentPairs: Array<{ queryIndex: number; referenceIndex: number; cost: number }>
   alignedEventCount: number
   queryEventCount: number
   referenceEventCount: number
@@ -72,4 +74,3 @@ export interface MelodyMatchEvaluation {
 export interface MelodyMatcher {
   match(query: MelodySequence, candidates: MelodyReference[]): MelodyMatchResult[]
 }
-

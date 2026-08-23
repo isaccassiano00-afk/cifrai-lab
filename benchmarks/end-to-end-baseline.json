@@ -1,0 +1,26 @@
+{
+  "fixture": "synthetic-end-to-end-v1",
+  "recordedAt": "2026-08-23",
+  "runtime": "Node.js 22 on macOS x64",
+  "referenceCount": 100,
+  "audio": {
+    "frames": 95,
+    "notes": 7,
+    "audioBufferLatencyMs": 85.33333333333333,
+    "pitchAnalysisAverageMs": 5.496816736842107,
+    "melodyStabilizationEstimateMs": 128
+  },
+  "segmentationAverageMs": 0.02455307199999993,
+  "fingerprintAverageMs": 0.005047230000000013,
+  "dtwAverageMs": 0.0785473300000001,
+  "candidateSearchAverageMs": 2.420565450000004,
+  "liveAlignmentAverageMs": 0.08106020999999827,
+  "serializedLibraryBytes": 683523,
+  "recognizedSongId": "technical-song-c",
+  "matchScore": 0.9138461538461539,
+  "transposition": 2,
+  "performanceKey": "D",
+  "liveStatus": "synced",
+  "livePositionZeroBased": 7,
+  "interpretation": "Baseline controlado e sintético. Não mede latência acústica, precisão vocal humana, estabilidade em palco ou validade musical subjetiva das rearmonizações. Tempos só devem ser comparados no mesmo hardware e sem carga concorrente."
+}

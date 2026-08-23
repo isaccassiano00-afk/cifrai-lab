@@ -1,4 +1,5 @@
-import { MelodyTracker } from '../music/melodyTracker'
+import { MelodyTracker, type RejectedMelodyEvent } from '../music/melodyTracker'
+import { frequencyToMidi } from '../music/noteUtils'
 import { detectKey } from '../music/keyDetector'
 import type { KeyEstimate, MelodyNote, MusicalPitch, ProcessingMetrics } from '../types/music'
 import type { PitchDetector } from './PitchDetector'
@@ -10,6 +11,28 @@ export interface OfflineAnalysisResult {
   keyEstimate: KeyEstimate
   metrics: ProcessingMetrics
   durationMs: number
+  trace: PitchFrameTrace[]
+  rejectedEvents: RejectedMelodyEvent[]
+  latency: PipelineLatencyMetrics
+}
+
+export interface PitchFrameTrace {
+  timestamp: number
+  rawFrequency: number | null
+  rawMidi: number | null
+  rawConfidence: number
+  rms: number
+  stabilizedMidi: number | null
+  stabilizedNote: string | null
+  accepted: boolean
+  rejectionReason: 'noise-or-unvoiced' | 'low-confidence' | 'hysteresis-pending' | null
+}
+
+export interface PipelineLatencyMetrics {
+  audioBufferLatencyMs: number
+  pitchAnalysisLatencyMs: number
+  melodyStabilizationLatencyMs: number
+  uiLatencyMs: number | null
 }
 
 export interface OfflineAnalysisUpdate {
@@ -32,6 +55,7 @@ export async function analyzeSamples(
   let frames = 0
   let totalProcessingMs = 0
   let maxProcessingMs = 0
+  const trace: PitchFrameTrace[] = []
 
   for (let offset = 0; offset + frameSize <= samples.length; offset += hopSize) {
     const timestamp = (offset / sampleRate) * 1000
@@ -39,6 +63,19 @@ export async function analyzeSamples(
     const detection = detector.detect(samples.subarray(offset, offset + frameSize), sampleRate, timestamp)
     const pitch = stabilizer.update(detection)
     tracker.update(pitch?.stable ? pitch : null, timestamp)
+    trace.push({
+      timestamp,
+      rawFrequency: detection?.frequency ?? null,
+      rawMidi: detection ? frequencyToMidi(detection.frequency) : null,
+      rawConfidence: detection?.confidence ?? 0,
+      rms: detection?.rms ?? 0,
+      stabilizedMidi: pitch?.midi ?? null,
+      stabilizedNote: pitch?.note ?? null,
+      accepted: Boolean(pitch?.stable),
+      rejectionReason: !detection
+        ? 'noise-or-unvoiced'
+        : detection.confidence < 0.72 ? 'low-confidence' : !pitch?.stable ? 'hysteresis-pending' : null,
+    })
     const elapsed = performance.now() - startedAt
     totalProcessingMs += elapsed
     maxProcessingMs = Math.max(maxProcessingMs, elapsed)
@@ -65,6 +102,14 @@ export async function analyzeSamples(
       averageProcessingMs: frames > 0 ? totalProcessingMs / frames : 0,
       maxProcessingMs,
       averagePitchIntervalMs: (hopSize / sampleRate) * 1000,
+    },
+    trace,
+    rejectedEvents: tracker.getRejectedEvents(),
+    latency: {
+      audioBufferLatencyMs: (frameSize / sampleRate) * 1000,
+      pitchAnalysisLatencyMs: frames > 0 ? totalProcessingMs / frames : 0,
+      melodyStabilizationLatencyMs: (3 * hopSize / sampleRate) * 1000,
+      uiLatencyMs: null,
     },
   }
 }

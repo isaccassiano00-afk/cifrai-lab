@@ -40,6 +40,18 @@ function median(values: number[]): number {
   return ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2
 }
 
+function weightedMedian(values: Array<{ value: number; weight: number }>): number {
+  if (!values.length) return 0
+  const sorted = [...values].sort((left, right) => left.value - right.value)
+  const total = sorted.reduce((sum, item) => sum + item.weight, 0)
+  let cumulative = 0
+  for (const item of sorted) {
+    cumulative += item.weight
+    if (cumulative >= total / 2) return item.value
+  }
+  return sorted.at(-1)?.value ?? 0
+}
+
 function transitionCost(query: MelodyFeatureEvent, reference: MelodyFeatureEvent): number {
   const intervalDifference = Math.abs((query.interval ?? 0) - (reference.interval ?? 0))
   const intervalCost = intervalDifference === 0 ? 0 : intervalDifference === 1 ? 0.18 : clamp(intervalDifference / 7)
@@ -147,7 +159,28 @@ function matchOne(
     const referenceEvent = reference.sequence.events[referenceTransition + 1]
     return queryEvent && referenceEvent ? queryEvent.midi - referenceEvent.midi : 0
   })
-  const estimatedTransposition = Math.round(median(transpositions))
+  const rawMedian = median(transpositions)
+  const weightedTranspositions = alignment.diagonalPairs.map(([queryTransition, referenceTransition]) => {
+    const queryEvent = query.events[queryTransition + 1]
+    const referenceEvent = reference.sequence.events[referenceTransition + 1]
+    return {
+      value: queryEvent && referenceEvent ? queryEvent.midi - referenceEvent.midi : 0,
+      weight: Math.max(0.05, Math.min(queryEvent?.confidence ?? 0, referenceEvent?.confidence ?? 0)),
+    }
+  })
+  const inliers = weightedTranspositions.filter((item) => Math.abs(item.value - rawMedian) <= 1.5)
+  const estimatedTransposition = Math.round(weightedMedian(inliers.length ? inliers : weightedTranspositions))
+  const totalWeight = weightedTranspositions.reduce((sum, item) => sum + item.weight, 0)
+  const inlierWeight = inliers.reduce((sum, item) => sum + item.weight, 0)
+  const dispersion = inliers.length
+    ? inliers.reduce((sum, item) => sum + Math.abs(item.value - estimatedTransposition) * item.weight, 0) / Math.max(0.01, inlierWeight)
+    : 12
+  const transpositionConfidence = clamp((inlierWeight / Math.max(0.01, totalWeight)) * (1 - clamp(dispersion / 2)))
+  const alignmentPairs = alignment.diagonalPairs.map(([queryTransition, referenceTransition]) => ({
+    queryIndex: queryTransition + 1,
+    referenceIndex: referenceTransition + 1,
+    cost: transitionCost(query.events[queryTransition + 1]!, reference.sequence.events[referenceTransition + 1]!),
+  }))
   const matchedStartIndex = alignment.startTransitionIndex
   const matchedEndIndex = Math.min(reference.sequence.events.length - 1, alignment.endTransitionIndex + 1)
   const lengthEvidence = clamp((query.events.length - 3) / 5)
@@ -161,7 +194,9 @@ function matchOne(
     matchedStartIndex,
     matchedEndIndex,
     estimatedTransposition,
+    transpositionConfidence,
     normalizedCost,
+    alignmentPairs,
     alignedEventCount: alignment.diagonalPairs.length + 1,
     queryEventCount: query.events.length,
     referenceEventCount: reference.sequence.events.length,

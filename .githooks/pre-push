@@ -22,3 +22,9 @@ if printf '%s\n' "$changed_files" | grep -Eq '^(src/melody/|src/types/melodyMatc
   npm run test:melody
   npm run benchmark:melody
 fi
+
+if printf '%s\n' "$changed_files" | grep -Eq '^(src/(benchmarks|library|live)/|src/music/(harmony|matching|reharmonization)/|src/types/song\.ts|package(-lock)?\.json$)'; then
+  echo "[pre-push] Alteracao critica do produto musical end-to-end detectada."
+  npm run test:product
+  npm run benchmark:full
+fi
