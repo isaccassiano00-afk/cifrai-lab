@@ -53,7 +53,7 @@ export function LivePage({ onNavigate }: { onNavigate: (path: string) => void })
   const activeTracker = tracker
   const start = async () => {
     analysis.reset()
-    activeTracker.reset()
+    activeTracker.reset(false)
     sessionIdRef.current = crypto.randomUUID()
     sessionStartedAtRef.current = new Date().toISOString()
     liveLatenciesRef.current = []

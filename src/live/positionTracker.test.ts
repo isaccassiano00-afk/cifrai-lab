@@ -20,6 +20,14 @@ describe('LivePositionTracker', () => {
     expect(snapshot.currentChord).toBeNull()
   })
 
+  it('não conta o início normal como ressincronização', () => {
+    const tracker = new LivePositionTracker(song, version)
+    tracker.reset(false)
+    expect(tracker.update(query([])).resyncCount).toBe(0)
+    tracker.reset()
+    expect(tracker.update(query([])).resyncCount).toBe(1)
+  })
+
   it('acompanha posição e adapta fator de andamento', () => {
     const tracker = new LivePositionTracker(song, version)
     const snapshot = tracker.update(query([67, 69, 71, 74, 71, 69, 67, 71], 250), 2_000)

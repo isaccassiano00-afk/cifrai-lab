@@ -39,14 +39,19 @@ export class LivePositionTracker {
     this.reference = songVersionToReference(song, version)
   }
 
-  reset(): void {
+  reset(countAsResync = true): void {
     this.position = null
     this.confidence = 0
     this.failures = 0
     this.recoveryCandidate = null
     this.recoveryHits = 0
-    this.resyncCount += 1
-    this.lastRecovery = new Date().toISOString()
+    if (countAsResync) {
+      this.resyncCount += 1
+      this.lastRecovery = new Date().toISOString()
+    } else {
+      this.resyncCount = 0
+      this.lastRecovery = null
+    }
   }
 
   previousChord(): void {
