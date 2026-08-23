@@ -43,17 +43,19 @@ export function transposeMidi(midi: number, semitones: number): number {
   return midi + semitones
 }
 
-export function transposeNote(note: string, semitones: number): string {
-  const match = /^([A-G])(#|b)?(-?\d+)$/.exec(note)
+export function noteNameToMidi(note: string): number {
+  const match = /^([A-G])(#|b)?(-?\d+)$/.exec(note.trim())
   if (!match) throw new Error(`Nota inválida: ${note}`)
   const natural = match[1] ?? 'C'
   const accidental = match[2] ?? ''
   const octave = Number(match[3])
-  const flatMap: Record<string, string> = { Db: 'C#', Eb: 'D#', Gb: 'F#', Ab: 'G#', Bb: 'A#' }
-  const normalized = flatMap[`${natural}${accidental}`] ?? `${natural}${accidental}`
-  const pitchClass = SHARP_NAMES.indexOf(normalized as (typeof SHARP_NAMES)[number])
-  if (pitchClass < 0) throw new Error(`Nota inválida: ${note}`)
-  const midi = (octave + 1) * 12 + pitchClass
+  const naturalPitchClasses: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
+  const accidentalOffset = accidental === '#' ? 1 : accidental === 'b' ? -1 : 0
+  return (octave + 1) * 12 + (naturalPitchClasses[natural] ?? 0) + accidentalOffset
+}
+
+export function transposeNote(note: string, semitones: number): string {
+  const midi = noteNameToMidi(note)
   return midiToNoteParts(transposeMidi(midi, semitones)).note
 }
 
