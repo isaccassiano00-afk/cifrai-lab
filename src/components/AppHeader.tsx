@@ -17,6 +17,7 @@ export function AppHeader({ route, onNavigate, onInstall, showInstall }: AppHead
       </button>
       <nav aria-label="Navegação principal">
         <button className={route === '/' ? 'nav-active' : ''} onClick={() => onNavigate('/')}>Início</button>
+        <button className={route === '/decipher' ? 'nav-active' : ''} onClick={() => onNavigate('/decipher')}>Decifrar</button>
         <button className={route === '/listen' ? 'nav-active' : ''} onClick={() => onNavigate('/listen')}>Ouvir</button>
         <button className={route === '/library' ? 'nav-active' : ''} onClick={() => onNavigate('/library')}>Biblioteca</button>
         <button className={route === '/admin/library' ? 'nav-active' : ''} onClick={() => onNavigate('/admin/library')}>Admin</button>

@@ -7,6 +7,9 @@ import { PitchDisplay } from '../components/PitchDisplay'
 import type { KeyEstimate, MelodyNote, MusicalPitch } from '../types/music'
 import { downloadJson } from '../utils/download'
 import { useSongLibrary } from '../hooks/useSongLibrary'
+import { DeterministicChordRecognitionEngine } from '../music/harmonic/deterministicChordEngine'
+import type { HarmonicAnalysisResult } from '../types/harmonicAnalysis'
+import { HarmonicLabDiagnostics } from '../components/HarmonicLabDiagnostics'
 
 const EMPTY_KEY: KeyEstimate = { status: 'insufficient', primary: null, alternatives: [], evidenceMs: 0, noteCount: 0 }
 
@@ -29,6 +32,7 @@ export function LabPage() {
   const [notes, setNotes] = useState<MelodyNote[]>([])
   const [keyEstimate, setKeyEstimate] = useState<KeyEstimate>(EMPTY_KEY)
   const [result, setResult] = useState<OfflineAnalysisResult | null>(null)
+  const [harmonicResult, setHarmonicResult] = useState<HarmonicAnalysisResult | null>(null)
   const [sourceName, setSourceName] = useState<string>('Nenhuma fonte analisada')
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -48,7 +52,9 @@ export function LabPage() {
         setNotes(update.notes)
         setKeyEstimate(update.keyEstimate)
       })
+      const harmony = await new DeterministicChordRecognitionEngine().analyze(samples, sampleRate, name)
       setResult(final)
+      setHarmonicResult(harmony)
       setNotes(final.notes)
       setKeyEstimate(final.keyEstimate)
       setProgress(1)
@@ -122,6 +128,7 @@ export function LabPage() {
           <button className="button-quiet" onClick={() => downloadJson('cifrai-lab-analysis.json', result)}>Exportar resultado JSON</button>
         </section>
         <DiagnosticsTabs result={result} songs={library.songs} />
+        {harmonicResult && <HarmonicLabDiagnostics result={harmonicResult} />}
         </>
       )}
     </main>

@@ -10,12 +10,13 @@ import { LibraryPage } from './pages/LibraryPage'
 import { AdminLibraryPage } from './pages/AdminLibraryPage'
 import { LivePage } from './pages/LivePage'
 import { ReharmonizePage } from './pages/ReharmonizePage'
+import { DecipherPage } from './pages/DecipherPage'
 import { appConfig } from './config/appConfig'
 
-export type Route = '/' | '/listen' | '/library' | '/admin/library' | '/live' | '/reharmonize' | '/analysis' | '/lab' | '/melodies'
+export type Route = '/' | '/decipher' | '/listen' | '/library' | '/admin/library' | '/live' | '/reharmonize' | '/analysis' | '/lab' | '/melodies'
 
 function currentRoute(): Route {
-  const known: Route[] = ['/', '/listen', '/library', '/admin/library', '/live', '/reharmonize', '/analysis', '/lab', '/melodies']
+  const known: Route[] = ['/', '/decipher', '/listen', '/library', '/admin/library', '/live', '/reharmonize', '/analysis', '/lab', '/melodies']
   if (known.includes(window.location.pathname as Route)) return window.location.pathname as Route
   return '/'
 }
@@ -40,7 +41,8 @@ export default function App() {
   }
 
   const page = route === '/' ? <ProductHomePage onNavigate={navigate} />
-    : route === '/listen' ? <ListenPage onNavigate={navigate} />
+    : route === '/decipher' ? <DecipherPage />
+      : route === '/listen' ? <ListenPage onNavigate={navigate} />
       : route === '/library' ? <LibraryPage onNavigate={navigate} />
         : route === '/admin/library' ? <AdminLibraryPage onNavigate={navigate} />
           : route === '/live' ? <LivePage onNavigate={navigate} />

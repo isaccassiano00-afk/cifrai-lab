@@ -20,6 +20,7 @@ coverage/
 *.crt
 *.cer
 secrets/
+test-audio-private/
 
 # Saidas locais e arquivos do sistema
 outputs/

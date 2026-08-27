@@ -2,7 +2,7 @@
 
 > **CifrAI Lab é apenas um codinome de desenvolvimento.** Este repositório não define nome, marca ou identidade visual do produto final.
 
-Produto experimental instalável para cadastrar música própria e testar o fluxo local `voz → reconhecimento → tom executado → Live → cifra transposta → rearmonização`. Não há backend, transmissão ou gravação de áudio. Resultados de matching/Live continuam experimentais até validação humana.
+Produto experimental instalável para decifrar harmonia polifônica localmente e preservar o fluxo monofônico `voz → reconhecimento → Live`. Não há backend nem transmissão de áudio. Resultados automáticos continuam experimentais até validação humana.
 
 ## O que está implementado
 
@@ -27,6 +27,9 @@ Produto experimental instalável para cadastrar música própria e testar o flux
 - performance key derivada da música reconhecida + transposição, prioritária sobre centro tonal livre;
 - parser/transposição de acordes, slash chords, enharmonia e Melody Guard;
 - feature flags e diagnostics Pitch/Melody/Key/Recognition/Alignment/Live/Harmony.
+- rota principal `/decipher` para arquivo ou microfone, com STFT, chroma/HPCP, baixo, tonalidade polifônica, BPM, acordes suavizados e seções A/B/C;
+- cifra detectada editável e contrato intercambiável `ChordRecognitionEngine`;
+- laboratório harmônico e runner de goldens privados com métricas musicais.
 
 ## Executar
 
@@ -55,6 +58,10 @@ npm run test:melody
 npm run benchmark:melody
 npm run test:product
 npm run benchmark
+npm run test:harmony
+npm run benchmark:harmony
+# somente com test-audio-private/ populado
+npm run test:harmony:private
 ```
 
 `npm run validate` executa a verificação de segredos rastreados e as quatro validações acima. O hook versionado de pre-push usa esse comando e deve ser ativado uma vez em cada clone com `npm run prepare:git`.
@@ -86,7 +93,7 @@ Sem arquivos em `.cert`, `npm run dev:https` usa um certificado autoassinado de 
 
 ## Como testar
 
-1. Abra `/admin/library` e carregue o dataset técnico ou cadastre conteúdo próprio.
+1. Abra `/decipher` e analise um arquivo autorizado ou uma captura de microfone.
 2. Abra `/lab` e rode o sinal sintético. As tabs expõem as camadas internas.
 3. Abra `/listen`, cante a referência em outro tom e aguarde score/margem suficientes.
 4. Abra Live e teste nota sustentada, aceleração, pausa, retomada e repetição.
@@ -104,18 +111,21 @@ O protocolo completo está em [`docs/testing-protocol.md`](docs/testing-protocol
 - variáveis e segredos ficam fora do Git, em `.env` local ou nas variáveis do Coolify;
 - alterações críticas do motor musical exigem `npm run test:audio` e `npm run benchmark:audio`, além da validação normal.
 - alterações no matcher exigem `npm run test:melody` e `npm run benchmark:melody`.
+- alterações no decifrador exigem `npm run test:harmony`, `npm run benchmark:harmony` e comparação do golden privado quando disponível.
 
 O fluxo completo, as configurações exatas do Coolify e o procedimento de rollback estão em [`docs/deployment.md`](docs/deployment.md). Regras de contribuição estão em [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-## Decisão do detector e latência
+## Decisões dos detectores e latência
 
 O primeiro motor usa **YIN/CMNDF**, escolhido pelo equilíbrio entre precisão monofônica, estabilidade e implementação pequena sem custo de inicialização WASM. A janela de 4.096 amostras equivale a ~85,3 ms a 48 kHz; o hop nominal equivale a ~42,7 ms. Esses valores não são uma promessa de latência ponta a ponta: o painel Debug mede intervalo e processamento reais, enquanto navegador e hardware podem ocultar parte da latência de entrada.
+
+O decifrador harmônico é outro motor: STFT/chroma/HPCP determinístico, evidência de baixo, contexto tonal e suavização temporal. O contrato permite trocar a implementação sem acoplar interface ou captura. Consulte [`docs/harmonic-decipher-engine.md`](docs/harmonic-decipher-engine.md).
 
 Benchmark sintético executado durante a implementação (Node 22.23.1, macOS x64, 95 frames): **4,57 ms/frame em média**, **11,55 ms máximo**, contra hop nominal de **42,67 ms**. Isso mede apenas o pipeline offline nessa máquina. Não há uma “latência observada em celular” registrada porque nenhum aparelho físico foi conectado; não seria correto transformar esse benchmark em latência acústica ou móvel. Consulte [`docs/audio-engine.md`](docs/audio-engine.md).
 
 ## Limitações conhecidas
 
-- o detector é monofônico; voz + teclado/banda pode produzir fundamental errada ou nenhuma nota;
+- o modo de canto/YIN é monofônico; para música completa use `/decipher`, ainda experimental em mixes densos;
 - reverberação, vibrato largo, ruído e processamento automático não desativável do aparelho degradam cents e segmentação;
 - maior e menor relativos podem continuar ambíguos sem cadência/centro tonal suficiente;
 - MP3 depende dos codecs aceitos pelo navegador; WAV PCM é a referência repetível;
@@ -144,3 +154,5 @@ Detalhes e fontes: [`docs/mobile-audio-limitations.md`](docs/mobile-audio-limita
 - [`docs/library-format.md`](docs/library-format.md)
 - [`docs/copyright-and-content.md`](docs/copyright-and-content.md)
 - [`docs/testing.md`](docs/testing.md)
+- [`docs/harmonic-decipher-engine.md`](docs/harmonic-decipher-engine.md)
+- [`docs/harmonic-testing.md`](docs/harmonic-testing.md)

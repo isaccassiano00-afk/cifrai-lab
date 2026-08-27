@@ -4,6 +4,7 @@ export interface FeatureFlags {
   transpositionKey: boolean
   liveTracking: boolean
   reharmonizer: boolean
+  harmonicDecipher: boolean
 }
 
 function envFlag(value: string | undefined, fallback = true): boolean {
@@ -20,5 +21,6 @@ export const appConfig = {
     transpositionKey: envFlag(import.meta.env.VITE_FEATURE_TRANSPOSITION_KEY),
     liveTracking: envFlag(import.meta.env.VITE_FEATURE_LIVE_TRACKING),
     reharmonizer: envFlag(import.meta.env.VITE_FEATURE_REHARMONIZER),
+    harmonicDecipher: envFlag(import.meta.env.VITE_FEATURE_HARMONIC_DECIPHER),
   } satisfies FeatureFlags,
 }
