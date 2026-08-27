@@ -17,6 +17,12 @@ if printf '%s\n' "$changed_files" | grep -Eq '^(src/audio/|src/music/|src/types/
   npm run benchmark:audio
 fi
 
+if printf '%s\n' "$changed_files" | grep -Eq '^(src/music/harmonic/|src/audio/harmonic|src/pages/DecipherPage|src/components/Harmonic|src/types/harmonicAnalysis\.ts|package(-lock)?\.json$)'; then
+  echo "[pre-push] Alteracao critica do decifrador harmonico detectada."
+  npm run test:harmony
+  npm run benchmark:harmony
+fi
+
 if printf '%s\n' "$changed_files" | grep -Eq '^(src/melody/|src/types/melodyMatching\.ts|package(-lock)?\.json$)'; then
   echo "[pre-push] Alteracao critica do reconhecimento melodico detectada."
   npm run test:melody
