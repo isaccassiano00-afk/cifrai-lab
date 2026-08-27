@@ -30,7 +30,7 @@ export function LibraryPage({ onNavigate }: { onNavigate: (path: string) => void
   return (
     <main>
       <section className="library-hero">
-        <div><span className="phase-badge">Banco musical local</span><h1>Biblioteca<br /><em>com proveniência.</em></h1></div>
+        <div><span className="phase-badge">Banco musical local</span><h1>Biblioteca<br /><em>com proveniência.</em></h1><p>Salva apenas neste dispositivo (IndexedDB). Exporte o JSON para manter uma cópia transferível.</p></div>
         <div className="library-toolbar panel">
           <label htmlFor="library-search">Buscar música, artista, compositor ou tom</label>
           <input id="library-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar…" />

@@ -10,6 +10,14 @@ microfone → AudioWorklet versionado → YIN intercambiável → estabilizador
 → acorde atual/próximo → cifra transposta → rearmonizador + Melody Guard
 ```
 
+Em paralelo, sem usar YIN como autoridade harmônica:
+
+```text
+arquivo/microfone → AudioWorklet/PCM → STFT → chroma/HPCP/baixo
+→ candidatos de acorde → tonalidade polifônica → suavização
+→ ChordEvent → BPM + seções A/B/C → cifra editável
+```
+
 O áudio bruto não é persistido nem transmitido. O fluxo experimental roda no frontend e usa IndexedDB. Backend/PostgreSQL foram adiados porque não são necessários para testar músicas próprias em um único dispositivo; adicionar infraestrutura agora aumentaria superfície de segurança sem melhorar a evidência musical.
 
 O nome exibido e o manifest são derivados de `VITE_APP_NAME`. Identificadores legados de storage/package foram mantidos apenas para não perder dados da Fase 1; não são usados como nome comercial nem como contrato de integração.
@@ -17,6 +25,7 @@ O nome exibido e o manifest são derivados de `VITE_APP_NAME`. Identificadores l
 ## Limites entre camadas
 
 - `src/audio`: captura e pitch; o AudioWorklet continua autocontido e empacotado por `?url&no-inline`.
+- `src/music/harmonic`: análise polifônica intercambiável, métricas golden e consolidação temporal.
 - `src/music`: notas, eventos, fingerprint, matching, harmonia e rearmonização simbólica.
 - `src/live`: transposição alinhada e posição musical sem relógio fixo.
 - `src/library`: modelos, importadores, validação e dataset técnico.
@@ -29,7 +38,7 @@ Enquanto a música é desconhecida, `detectKey` produz apenas **Centro tonal pro
 
 ## Feature flags
 
-`freeKeyEstimator`, `songRecognition`, `transpositionKey`, `liveTracking` e `reharmonizer` são configuráveis por variáveis `VITE_FEATURE_*`. Desligar uma camada mantém captura, biblioteca e laboratório disponíveis.
+`freeKeyEstimator`, `songRecognition`, `transpositionKey`, `liveTracking`, `reharmonizer` e `harmonicDecipher` são configuráveis por variáveis `VITE_FEATURE_*`.
 
 ## Contrato futuro de API
 
@@ -40,6 +49,7 @@ Esta versão não abre endpoints porque matching e conteúdo são locais. Se esc
 | Módulo | Estado | Justificativa |
 |---|---|---|
 | AudioWorklet + YIN | ESTÁVEL | Fase 1 aprovada em aparelho e baseline preservado |
+| Decifrador harmônico | EXPERIMENTAL | fluxo completo e golden real inicial; cobertura musical ampla pendente |
 | Eventos melódicos | BETA | filtros cobertos sinteticamente; debugger expõe rejeições |
 | Fingerprint/matcher | BETA | invariâncias cobertas; validação vocal ampla pendente |
 | Transposição | BETA | mediana ponderada/outliers testados sinteticamente |

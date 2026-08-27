@@ -8,7 +8,7 @@ import { importMusicXml } from '../library/importers/musicXmlImporter'
 import { createSong, createSections, melodyNotesToSongEvents, midiSequenceToSongEvents } from '../library/models/songFactory'
 import { createTechnicalDataset } from '../library/testDataset'
 import { midiToFrequency, midiToNoteParts, noteNameToMidi } from '../music/noteUtils'
-import { saveSong, saveSongs } from '../storage/songStore'
+import { getSong, saveSong, saveSongs } from '../storage/songStore'
 import type { HarmonyEvent, SectionType, SongMelodyEvent } from '../types/song'
 
 type InputMethod = 'manual' | 'file' | 'microphone'
@@ -181,7 +181,10 @@ export function AdminLibraryPage({ onNavigate }: { onNavigate: (path: string) =>
         sectionId: sections.find((section) => event.startEventIndex >= section.startEventIndex && event.startEventIndex <= section.endEventIndex)?.id,
       }))
       const song = createSong({ title, artist, composer, canonicalKey, mode, bpmReference: bpm, timeSignature: { beats, beatUnit }, melody: arranged, harmony, sections, source: 'user', license, validated })
-      await saveSong(song); await library.refresh(); setMessage(`“${song.title}” salva localmente com ${arranged.length} eventos.`); setTitle('')
+      await saveSong(song)
+      const persisted = await getSong(song.id)
+      if (!persisted) throw new Error('A gravação no IndexedDB não pôde ser confirmada.')
+      await library.refresh(); setMessage(`“${song.title}” salva e confirmada neste dispositivo com ${arranged.length} eventos.`); setTitle('')
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Não foi possível salvar a música.') }
   }
 
@@ -216,7 +219,7 @@ export function AdminLibraryPage({ onNavigate }: { onNavigate: (path: string) =>
         <div className="panel metadata-form"><p className="eyebrow">Harmony timeline</p><h2>Progressão</h2><label>Acordes separados por |<textarea value={harmonyText} onChange={(event) => setHarmonyText(event.target.value)} /></label><p>Os acordes são ancorados proporcionalmente aos eventos melódicos, nunca à letra.</p></div>
         <div className="panel metadata-form"><p className="eyebrow">Sections</p><h2>Estrutura</h2><label>Nome:início-fim; …<textarea value={sectionsText} onChange={(event) => setSectionsText(event.target.value)} /></label><label className="validation-check"><input type="checkbox" checked={validated} onChange={(event) => setValidated(event.target.checked)} /> Revisei melodia, oitava, duração, tom, harmonia e estrutura.</label></div>
       </section>
-      <div className="admin-save"><button className="primary-cta" disabled={!title.trim() || events.length < 4} onClick={() => void save()}>SALVAR MÚSICA</button><button className="button-quiet" onClick={() => onNavigate('/library')}>Abrir biblioteca ({library.songs.length})</button></div>
+      <div className="admin-save"><button className="primary-cta" disabled={!title.trim() || events.length < 4} onClick={() => void save()}>SALVAR MÚSICA</button><button className="button-quiet" onClick={() => onNavigate('/library')}>Abrir biblioteca ({library.songs.length})</button><p>Salva apenas neste dispositivo (IndexedDB).</p></div>
     </main>
   )
 }
