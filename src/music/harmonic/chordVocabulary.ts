@@ -28,6 +28,23 @@ function clamp(value: number, minimum = 0, maximum = 1): number {
 }
 
 function templateScore(chroma: number[], root: number, template: ChordTemplate): number {
+  if (template.intervals.length === 4) {
+    // A fixed complexity penalty prevented even a fully present seventh from
+    // beating its triad. Energy alone also promotes guitar overtones to false
+    // sevenths: require a distinct peak and a complete underlying triad, then
+    // limit the bonus so an extension cannot rescue a poorly supported root.
+    const triad = TEMPLATES[template.quality === 'm7' ? 1 : 0]!
+    const triadMean = triad.intervals.reduce((sum, interval) => sum + (chroma[(root + interval) % 12] ?? 0), 0) / 3
+    const seventhClass = (root + template.intervals[3]!) % 12
+    const seventh = chroma[seventhClass] ?? 0
+    const extensionEvidence = seventh / Math.max(1e-9, triadMean)
+    const neighbors = ((chroma[(seventhClass + 11) % 12] ?? 0) + (chroma[(seventhClass + 1) % 12] ?? 0)) / 2
+    const seventhProminence = seventh / Math.max(1e-9, neighbors)
+    const triadEnergies = triad.intervals.map((interval) => chroma[(root + interval) % 12] ?? 0)
+    const completeTriad = Math.min(...triadEnergies) / Math.max(1e-9, Math.max(...triadEnergies))
+    const clearExtension = seventhProminence >= 1.6 && completeTriad >= .5
+    return templateScore(chroma, root, triad) + (clearExtension ? clamp((extensionEvidence - .9) * .32, -.14, .035) : -.14)
+  }
   const chordTones = new Set(template.intervals.map((interval) => (root + interval) % 12))
   let present = 0
   let expectedWeight = 0
@@ -38,7 +55,7 @@ function templateScore(chroma: number[], root: number, template: ChordTemplate):
   })
   const outside = chroma.reduce((sum, value, pitchClass) => sum + (chordTones.has(pitchClass) ? 0 : value), 0)
   const rootEnergy = chroma[root] ?? 0
-  const thirdEnergy = chroma[(root + (template.quality === 'minor' || template.quality === 'm7' || template.quality === 'diminished' ? 3 : 4)) % 12] ?? 0
+  const thirdEnergy = chroma[(root + template.intervals[1]!) % 12] ?? 0
   const completeness = Math.min(1, (rootEnergy + thirdEnergy) * 1.45)
   return present / expectedWeight * 0.72 + completeness * 0.2 - outside * 0.055 - template.complexity
 }
@@ -50,7 +67,7 @@ export function parseDetectedChord(chord: string): Pick<ChordCandidate, 'root' |
   const root = match?.[1] ?? null
   const suffix = match?.[2] ?? ''
   const bass = match?.[3] ?? null
-  const quality: ChordQuality = suffix === 'm' ? 'minor' : suffix === '' ? 'major' : suffix as ChordQuality
+  const quality = TEMPLATES.find((template) => template.suffix === suffix)!.quality
   return {
     root,
     rootPitchClass: root ? parseChord(root).rootPitchClass : null,
@@ -66,6 +83,7 @@ export function rankChordCandidates(
   keyPitchClass: number | null = null,
   preferFlats = false,
   rms = 1,
+  keyMode: 'major' | 'minor' = 'major',
 ): ChordCandidate[] {
   if (rms < 0.004 || chroma.every((value) => value < 1e-6)) {
     return [{ chord: 'N', root: null, rootPitchClass: null, bass: null, bassPitchClass: null, quality: 'none', score: 1, confidence: 1 }]
@@ -78,8 +96,11 @@ export function rankChordCandidates(
       let score = templateScore(chroma, root, template)
       score += (bassChroma[root] ?? 0) * 0.11
       if (keyPitchClass !== null) {
-        const diatonic = new Set([0, 2, 4, 5, 7, 9, 11].map((interval) => (keyPitchClass + interval) % 12))
-        if (diatonic.has(root)) score += 0.025
+        const scale = keyMode === 'minor' ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11]
+        const diatonic = new Set(scale.map((interval) => (keyPitchClass + interval) % 12))
+        // A diatonic root does not imply a diatonic quality (e.g. Fm in A minor).
+        // Soft context may break ties; it must not replace spectral evidence.
+        if (template.intervals.every((interval) => diatonic.has((root + interval) % 12))) score += 0.025
       }
       const rootName = pitchClassName(root, preferFlats)
       const chordTones = template.intervals.map((interval) => (root + interval) % 12)

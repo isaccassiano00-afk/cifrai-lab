@@ -23,7 +23,7 @@
     "test:product": "vitest run src/library src/live src/music/harmony src/music/matching src/music/reharmonization",
     "test:harmony": "vitest run src/music/harmonic --exclude src/music/harmonic/privateAudioGolden.test.ts",
     "test:harmony:private": "PRIVATE_AUDIO_GOLDEN=1 vitest run src/music/harmonic/privateAudioGolden.test.ts --disableConsoleIntercept --reporter=verbose",
-    "benchmark:harmony": "vitest run src/music/harmonic/harmonicEngine.test.ts --disableConsoleIntercept --reporter=verbose",
+    "benchmark:harmony": "vitest run src/music/harmonic/harmonicPerformanceBaseline.test.ts --disableConsoleIntercept --reporter=verbose",
     "validate": "npm run check:secrets && npm run lint && npm run typecheck && npm test && npm run build",
     "test:watch": "vitest"
   },

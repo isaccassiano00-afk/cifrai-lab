@@ -5,9 +5,12 @@ export interface DecodedAudioFile {
 }
 
 export async function decodeAudioFile(file: File): Promise<DecodedAudioFile> {
+  if (file.size === 0) throw new Error('O arquivo de áudio está vazio.')
+  if (file.size > 50 * 1024 * 1024) throw new Error('O limite local é 50 MB. Escolha um trecho menor para preservar a memória do dispositivo.')
   const context = new AudioContext()
   try {
     const buffer = await context.decodeAudioData(await file.arrayBuffer())
+    if (buffer.duration > 300) throw new Error('O limite local é 5 minutos. Escolha um trecho menor.')
     const samples = new Float32Array(buffer.length)
     for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
       const data = buffer.getChannelData(channel)

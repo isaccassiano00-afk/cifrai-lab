@@ -27,13 +27,18 @@ function rotate(profile: number[], tonic: number): number[] {
 export function detectPolyphonicKey(frames: HarmonicFrame[]): PolyphonicKeyEstimate {
   const aggregate = Array<number>(12).fill(0)
   let evidence = 0
+  let activeDurationMs = 0
   for (const frame of frames) {
-    if (frame.rms < 0.004) continue
+    if (!Number.isFinite(frame.rms) || frame.rms < 0.004 || !Number.isFinite(frame.durationMs) || frame.durationMs <= 0) continue
+    if (frame.hpcp.length !== 12 || frame.hpcp.some((value) => !Number.isFinite(value) || value < 0)) continue
+    const norm = Math.hypot(...frame.hpcp)
+    if (norm < 1e-9) continue
     const weight = Math.min(1, frame.rms * 16) * frame.durationMs
-    frame.hpcp.forEach((value, pitchClass) => { aggregate[pitchClass] = (aggregate[pitchClass] ?? 0) + value * weight })
+    frame.hpcp.forEach((value, pitchClass) => { aggregate[pitchClass] = (aggregate[pitchClass] ?? 0) + value / norm * weight })
     evidence += weight
+    activeDurationMs += frame.durationMs
   }
-  if (evidence < 600) return { status: 'insufficient', primary: null, alternatives: [], ambiguityLabel: null }
+  if (evidence < 1200 || activeDurationMs < 2000) return { status: 'insufficient', primary: null, alternatives: [], ambiguityLabel: null }
   const scored: Array<Omit<PolyphonicKeyCandidate, 'confidence'>> = []
   for (let tonic = 0; tonic < 12; tonic += 1) {
     scored.push({ tonic: pitchClassName(tonic, false), tonicPitchClass: tonic, mode: 'major', label: `${pitchClassName(tonic, false)} maior`, score: correlation(aggregate, rotate(MAJOR, tonic)) })
@@ -47,7 +52,12 @@ export function detectPolyphonicKey(frames: HarmonicFrame[]): PolyphonicKeyEstim
   const primary = candidates[0] ?? null
   const second = candidates[1] ?? null
   const margin = (primary?.score ?? 0) - (second?.score ?? 0)
-  const ambiguous = !primary || primary.score < 0.34 || margin < 0.055
+  const strongestClass = Math.max(...aggregate)
+  const supportedPitchClasses = aggregate.filter((value) => value >= strongestClass * .33).length
+  // A stable isolated chord can correlate strongly with a key profile without
+  // establishing a tonal center. Require changing harmonic evidence as well.
+  const harmonicDiversity = 1 - Math.min(1, Math.hypot(...aggregate) / evidence)
+  const ambiguous = !primary || primary.score < 0.34 || margin < 0.055 || supportedPitchClasses < 4 || harmonicDiversity < .01
   return {
     status: ambiguous ? 'ambiguous' : 'estimated',
     primary,
