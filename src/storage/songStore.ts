@@ -4,13 +4,19 @@ import { EXPERIMENTAL_SESSION_STORE_NAME, openCifraiDatabase, SONG_STORE_NAME } 
 
 async function transact(storeName: string, mode: IDBTransactionMode, action: (store: IDBObjectStore) => void): Promise<void> {
   const database = await openCifraiDatabase()
-  await new Promise<void>((resolve, reject) => {
-    const transaction = database.transaction(storeName, mode)
-    action(transaction.objectStore(storeName))
-    transaction.oncomplete = () => resolve()
-    transaction.onerror = () => reject(transaction.error)
-  })
-  database.close()
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction(storeName, mode)
+      transaction.oncomplete = () => resolve()
+      transaction.onerror = () => reject(transaction.error ?? new Error('Falha na gravação da biblioteca local.'))
+      transaction.onabort = () => reject(transaction.error ?? new Error('A gravação da biblioteca local foi cancelada.'))
+      try { action(transaction.objectStore(storeName)) }
+      catch (reason) {
+        try { transaction.abort() } catch { /* A transação pode já ter sido encerrada. */ }
+        reject(reason)
+      }
+    })
+  } finally { database.close() }
 }
 
 export async function saveSong(song: Song): Promise<void> {
@@ -26,24 +32,30 @@ export async function saveSongs(songs: Song[]): Promise<void> {
 
 export async function listSongs(): Promise<Song[]> {
   const database = await openCifraiDatabase()
-  const values = await new Promise<unknown[]>((resolve, reject) => {
-    const request = database.transaction(SONG_STORE_NAME, 'readonly').objectStore(SONG_STORE_NAME).getAll()
-    request.onsuccess = () => resolve(request.result as unknown[])
-    request.onerror = () => reject(request.error)
-  })
-  database.close()
-  return values.map(validateSong).sort((left, right) => left.title.localeCompare(right.title, 'pt-BR'))
+  try {
+    const values = await new Promise<unknown[]>((resolve, reject) => {
+      const transaction = database.transaction(SONG_STORE_NAME, 'readonly')
+      transaction.onabort = () => reject(transaction.error ?? new Error('Leitura da biblioteca local cancelada.'))
+      const request = transaction.objectStore(SONG_STORE_NAME).getAll()
+      request.onsuccess = () => resolve(request.result as unknown[])
+      request.onerror = () => reject(request.error ?? new Error('Não foi possível ler a biblioteca local.'))
+    })
+    return values.map(validateSong).sort((left, right) => left.title.localeCompare(right.title, 'pt-BR'))
+  } finally { database.close() }
 }
 
 export async function getSong(id: string): Promise<Song | null> {
   const database = await openCifraiDatabase()
-  const value = await new Promise<unknown>((resolve, reject) => {
-    const request = database.transaction(SONG_STORE_NAME, 'readonly').objectStore(SONG_STORE_NAME).get(id)
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
-  })
-  database.close()
-  return value ? validateSong(value) : null
+  try {
+    const value = await new Promise<unknown>((resolve, reject) => {
+      const transaction = database.transaction(SONG_STORE_NAME, 'readonly')
+      transaction.onabort = () => reject(transaction.error ?? new Error('Confirmação da biblioteca local cancelada.'))
+      const request = transaction.objectStore(SONG_STORE_NAME).get(id)
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error ?? new Error('Não foi possível confirmar a música salva.'))
+    })
+    return value ? validateSong(value) : null
+  } finally { database.close() }
 }
 
 export async function deleteSong(id: string): Promise<void> {
