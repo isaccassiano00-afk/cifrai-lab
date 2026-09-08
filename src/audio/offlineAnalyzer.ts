@@ -5,6 +5,8 @@ import type { KeyEstimate, MelodyNote, MusicalPitch, ProcessingMetrics } from '.
 import type { PitchDetector } from './PitchDetector'
 import { PitchStabilizer } from './pitchStabilizer'
 import { YinPitchDetector } from './yinPitchDetector'
+import { VocalSignalMonitor } from './vocalSignalMonitor'
+import type { VocalSignalDiagnostics } from '../types/churchVocal'
 
 export interface OfflineAnalysisResult {
   notes: MelodyNote[]
@@ -17,6 +19,7 @@ export interface OfflineAnalysisResult {
 }
 
 export interface PitchFrameTrace {
+  vocal?: VocalSignalDiagnostics
   timestamp: number
   rawFrequency: number | null
   rawMidi: number | null
@@ -52,6 +55,7 @@ export async function analyzeSamples(
   const hopSize = 2048
   const stabilizer = new PitchStabilizer()
   const tracker = new MelodyTracker()
+  const monitor = new VocalSignalMonitor()
   let frames = 0
   let totalProcessingMs = 0
   let maxProcessingMs = 0
@@ -62,13 +66,15 @@ export async function analyzeSamples(
     const startedAt = performance.now()
     const detection = detector.detect(samples.subarray(offset, offset + frameSize), sampleRate, timestamp)
     const pitch = stabilizer.update(detection)
+    const vocal = monitor.inspect(samples.subarray(offset, offset + frameSize), detection, pitch)
     tracker.update(pitch?.stable ? pitch : null, timestamp)
     trace.push({
+      vocal,
       timestamp,
       rawFrequency: detection?.frequency ?? null,
       rawMidi: detection ? frequencyToMidi(detection.frequency) : null,
       rawConfidence: detection?.confidence ?? 0,
-      rms: detection?.rms ?? 0,
+      rms: vocal.rms,
       stabilizedMidi: pitch?.midi ?? null,
       stabilizedNote: pitch?.note ?? null,
       accepted: Boolean(pitch?.stable),

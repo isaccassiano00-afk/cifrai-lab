@@ -13,6 +13,9 @@ import {
   type WorkletStartupStage,
 } from './workletLoader'
 import { YinPitchDetector } from './yinPitchDetector'
+import type { CaptureProcessing, VocalCaptureProfile } from '../types/churchVocal'
+import { processingSettings, vocalCaptureConstraints, VOCAL_CAPTURE_PROFILES } from './vocalCaptureProfiles'
+import { VocalSignalMonitor } from './vocalSignalMonitor'
 
 export const AUDIO_FRAME_SIZE = 4096
 export const AUDIO_HOP_SIZE = 2048
@@ -100,6 +103,12 @@ export class AudioAnalysisEngine {
   private pitchIntervals = 0
   private lastEmitAt = 0
   private lastKeyAt = 0
+  private readonly signalMonitor = new VocalSignalMonitor()
+  private generation = 0
+  private cancelStartup: (() => void) | null = null
+  private captureStartedAt = 0
+  // This clock belongs to the capture, not the resettable analysis diagnostics.
+  private captureFramesProcessed = 0
 
   constructor(detector: PitchDetector = new YinPitchDetector()) {
     this.detector = detector
@@ -119,10 +128,12 @@ export class AudioAnalysisEngine {
     return this.detector.name
   }
 
-  async start(): Promise<void> {
+  async start(profile: VocalCaptureProfile = 'VOICE_RAW', overrides: Partial<CaptureProcessing> = {}): Promise<void> {
     if (this.status === 'listening' || this.status === 'requesting') return
     this.error = null
     this.status = 'requesting'
+    const generation = ++this.generation
+    const assertActive = () => { if (generation !== this.generation) throw new DOMException('Captura cancelada.', 'AbortError') }
     this.emit(true)
 
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
@@ -135,18 +146,15 @@ export class AudioAnalysisEngine {
     try {
       this.context = new AudioContext({ latencyHint: 'interactive' })
       await this.context.resume()
+      assertActive()
       const { moduleUrl, inspection } = await loadPitchWorkletModule(this.context, window.location.href)
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: { ideal: 1 },
-          echoCancellation: { ideal: false },
-          autoGainControl: { ideal: false },
-          noiseSuppression: { ideal: false },
-        },
-        video: false,
-      })
+      assertActive()
+      const stream = await navigator.mediaDevices.getUserMedia(vocalCaptureConstraints(profile, overrides))
+      if (generation !== this.generation) { stream.getTracks().forEach((track) => track.stop()); assertActive() }
+      this.stream = stream
 
       const settings = this.stream.getAudioTracks()[0]?.getSettings() as (MediaTrackSettings & { latency?: number }) | undefined
+      this.resetProcessingStatistics()
       this.diagnostics = {
         ...emptyDiagnostics(),
         sampleRate: this.context.sampleRate,
@@ -157,6 +165,7 @@ export class AudioAnalysisEngine {
         workletModuleUrl: moduleUrl,
         workletHttpStatus: inspection.httpStatus,
         workletContentType: inspection.contentType,
+        vocalCapture: { profile, requested: { ...VOCAL_CAPTURE_PROFILES[profile], ...overrides }, actual: processingSettings(settings ?? {}), supported: processingSettings(navigator.mediaDevices.getSupportedConstraints?.() ?? {}) },
       }
 
       this.source = this.context.createMediaStreamSource(this.stream)
@@ -183,8 +192,23 @@ export class AudioAnalysisEngine {
       let rejectFirstFrame!: (reason: unknown) => void
       const ready = new Promise<void>((resolve, reject) => { resolveReady = resolve; rejectReady = reject })
       const firstFrame = new Promise<void>((resolve, reject) => { resolveFirstFrame = resolve; rejectFirstFrame = reject })
+      void ready.catch(() => undefined); void firstFrame.catch(() => undefined)
+      this.cancelStartup = () => { const error = new DOMException('Captura cancelada.', 'AbortError'); rejectReady(error); rejectFirstFrame(error) }
+      let processorFailure: Error | null = null
+      const failProcessor = (error: Error) => {
+        if (generation !== this.generation || processorFailure) return
+        processorFailure = error
+        rejectReady(error); rejectFirstFrame(error)
+        if (this.status === 'listening') {
+          reportWorkletFailure(error, 'first-frame', moduleUrl, this.context!, inspection)
+          this.status = 'error'; this.error = error.message
+          void this.teardown().catch((reason: unknown) => console.error('Falha ao encerrar contexto vocal', reason)).finally(() => this.emit(true))
+        }
+      }
 
       this.worklet.port.onmessage = (event: MessageEvent<WorkletMessage>) => {
+        if (generation !== this.generation || processorFailure) return
+        if (!event.data || typeof event.data !== 'object') return
         if (event.data.type === 'ready') {
           if (event.data.processorName !== PITCH_WORKLET_PROCESSOR_NAME) {
             rejectReady(new WorkletStartupError(
@@ -204,14 +228,21 @@ export class AudioAnalysisEngine {
             `Exceção dentro do AudioWorkletProcessor: ${event.data.message ?? 'erro desconhecido'}${event.data.stack ? `\n${event.data.stack}` : ''}`,
             inspection,
           )
-          rejectReady(processorError)
-          rejectFirstFrame(processorError)
+          failProcessor(processorError)
           return
         }
-        if (event.data.type === 'frame' && event.data.frame) {
-          this.diagnostics.workletFramesReceived += 1
-          resolveFirstFrame()
-          this.processFrame(event.data.frame, event.data.quantumSize ?? 0)
+        if (event.data.type === 'frame') {
+          const frame = event.data.frame
+          if (!(frame instanceof Float32Array) || frame.length !== AUDIO_FRAME_SIZE || !frame.every(Number.isFinite)) {
+            failProcessor(new WorkletStartupError('first-frame', 'O AudioWorklet enviou um frame inválido: são exigidas 4096 amostras Float32 finitas.', inspection))
+            return
+          }
+          try {
+            this.diagnostics.workletFramesReceived += 1
+            this.processFrame(frame, event.data.quantumSize ?? 0)
+            // A received payload is not a successful startup until processing succeeds.
+            resolveFirstFrame()
+          } catch (reason) { failProcessor(reason instanceof Error ? reason : new Error(String(reason))) }
         }
       }
       this.worklet.onprocessorerror = () => {
@@ -220,27 +251,31 @@ export class AudioAnalysisEngine {
           'O navegador disparou processorerror durante a execução do AudioWorkletProcessor.',
           inspection,
         )
-        rejectReady(processorError)
-        rejectFirstFrame(processorError)
+        failProcessor(processorError)
       }
       this.silentGain = this.context.createGain()
       this.silentGain.gain.value = 0
+      this.captureStartedAt = performance.now()
+      this.captureFramesProcessed = 0
+      this.signalMonitor.reset()
+      this.stream.getTracks().forEach((track) => { track.onended = () => failProcessor(new Error('Microfone desconectado.')) })
       this.source.connect(this.worklet).connect(this.silentGain).connect(this.context.destination)
 
       try {
-        await withTimeout(ready, 2_000, () => new WorkletStartupError(
+        await Promise.all([withTimeout(ready, 2_000, () => new WorkletStartupError(
           'processor-ready',
           `O processor "${PITCH_WORKLET_PROCESSOR_NAME}" não confirmou sua inicialização em 2000 ms.`,
           inspection,
-        ))
-        await withTimeout(firstFrame, 2_500, () => new WorkletStartupError(
+        )), withTimeout(firstFrame, 2_500, () => new WorkletStartupError(
           'first-frame',
           'O AudioWorkletNode foi criado, mas nenhum frame de áudio chegou em 2500 ms.',
           inspection,
-        ))
+        ))])
+        assertActive()
+        if (processorFailure) throw processorFailure
       } catch (error) {
         const stage: WorkletStartupStage = error instanceof WorkletStartupError ? error.stage : 'first-frame'
-        reportWorkletFailure(error, stage, moduleUrl, this.context, inspection)
+        if (this.context) reportWorkletFailure(error, stage, moduleUrl, this.context, inspection)
         throw error
       }
       console.info('[AudioWorklet] Fluxo confirmado', {
@@ -251,8 +286,10 @@ export class AudioAnalysisEngine {
         audioContextState: this.context.state,
       })
       this.status = 'listening'
+      this.cancelStartup = null
       this.emit(true)
     } catch (error) {
+      if (generation !== this.generation) return
       await this.teardown()
       this.diagnostics.audioContextState = 'unavailable'
       this.status = 'error'
@@ -262,6 +299,8 @@ export class AudioAnalysisEngine {
   }
 
   async stop(): Promise<void> {
+    this.generation += 1
+    this.cancelStartup?.(); this.cancelStartup = null
     const now = performance.now()
     this.tracker.flush(now)
     this.currentPitch = null
@@ -273,17 +312,16 @@ export class AudioAnalysisEngine {
   }
 
   resetAnalysis(): void {
+    this.signalMonitor.reset()
     this.stabilizer.reset()
     this.tracker.reset()
     this.currentPitch = null
+    this.signalRms = 0
     this.keyEstimate = EMPTY_KEY
-    this.totalProcessingMs = 0
-    this.totalPitchIntervalMs = 0
-    this.pitchIntervals = 0
-    this.lastPitchAt = 0
-    this.lastKeyAt = 0
+    this.resetProcessingStatistics()
     this.diagnostics = {
       ...this.diagnostics,
+      vocalSignal: undefined,
       samplesProcessed: 0,
       framesProcessed: 0,
       averageProcessingMs: 0,
@@ -297,11 +335,13 @@ export class AudioAnalysisEngine {
 
   private processFrame(frame: Float32Array, quantumSize: number): void {
     if (!this.context || (this.status !== 'listening' && this.status !== 'requesting')) return
-    const timestamp = performance.now()
+    const timestamp = this.captureStartedAt + this.captureFramesProcessed * AUDIO_HOP_SIZE / this.context.sampleRate * 1000
+    this.captureFramesProcessed += 1
     const startedAt = performance.now()
     this.signalRms = calculateRms(frame)
     const raw = this.detector.detect(frame, this.context.sampleRate, timestamp)
     this.currentPitch = this.stabilizer.update(raw)
+    const vocalSignal = this.signalMonitor.inspect(frame, raw, this.currentPitch)
     const trackedPitch = this.currentPitch?.stable ? this.currentPitch : null
     const completed = this.tracker.update(trackedPitch, timestamp)
     if (completed || timestamp - this.lastKeyAt > 400) {
@@ -319,6 +359,7 @@ export class AudioAnalysisEngine {
     this.lastPitchAt = timestamp
     this.diagnostics = {
       ...this.diagnostics,
+      vocalSignal,
       nominalBufferSize: quantumSize,
       samplesProcessed: this.diagnostics.samplesProcessed + AUDIO_HOP_SIZE,
       framesProcessed,
@@ -330,6 +371,14 @@ export class AudioAnalysisEngine {
     this.emit()
   }
 
+  private resetProcessingStatistics(): void {
+    this.totalProcessingMs = 0
+    this.totalPitchIntervalMs = 0
+    this.pitchIntervals = 0
+    this.lastPitchAt = 0
+    this.lastKeyAt = 0
+  }
+
   private snapshot(): AnalysisSnapshot {
     return {
       status: this.status,
@@ -339,6 +388,7 @@ export class AudioAnalysisEngine {
       recentNotes: this.tracker.getHistory(true),
       keyEstimate: this.keyEstimate,
       diagnostics: this.diagnostics,
+      rejectedMelodyEvents: this.tracker.getRejectedEvents(),
       error: this.error,
     }
   }
@@ -356,16 +406,17 @@ export class AudioAnalysisEngine {
   }
 
   private async teardown(): Promise<void> {
-    if (this.worklet) this.worklet.port.onmessage = null
+    if (this.worklet) { this.worklet.port.onmessage = null; this.worklet.onprocessorerror = null; this.worklet.port.close() }
     this.source?.disconnect()
     this.worklet?.disconnect()
     this.silentGain?.disconnect()
-    this.stream?.getTracks().forEach((track) => track.stop())
-    if (this.context && this.context.state !== 'closed') await this.context.close()
+    this.stream?.getTracks().forEach((track) => { track.onended = null; track.stop() })
+    const context = this.context
     this.context = null
     this.stream = null
     this.source = null
     this.worklet = null
     this.silentGain = null
+    if (context && context.state !== 'closed') await context.close()
   }
 }

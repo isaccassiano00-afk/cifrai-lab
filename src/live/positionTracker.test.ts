@@ -47,6 +47,32 @@ describe('LivePositionTracker', () => {
     expect(paused.status).toBe('paused')
   })
 
+  it('preserva a transposição confirmada em pausa longa e retoma no mesmo tom', () => {
+    const tracker = new LivePositionTracker(song, version)
+    const midi = [62, 64, 66, 69, 66, 64, 62, 66]
+    const phrase = query(midi)
+    const confirmed = tracker.update(phrase, 4_000)
+    expect(confirmed.status).toBe('synced')
+    expect(confirmed.transposition).toBe(2)
+    const paused = tracker.update(phrase, 64_000)
+    expect(paused.status).toBe('paused')
+    expect(paused.transposition).toBe(2)
+    expect(paused.referenceEventIndex).toBe(confirmed.referenceEventIndex)
+
+    const resumed = normalizeMelodyEvents(melodyNotesFromMidi(midi).map((note) => ({ ...note, timestamp: note.timestamp + 64_000 })))
+    const afterPause = tracker.update(resumed, 68_000)
+    expect(afterPause.status).toBe('synced')
+    expect(afterPause.transposition).toBe(2)
+  })
+
+  it('não troca o tom com eventos insuficientes e limpa a confirmação no reset', () => {
+    const tracker = new LivePositionTracker(song, version)
+    tracker.update(query([62, 64, 66, 69, 66, 64, 62, 66]), 4_000)
+    expect(tracker.update(query([]), 64_000).transposition).toBe(2)
+    tracker.reset(false)
+    expect(tracker.update(query([])).transposition).toBe(0)
+  })
+
   it('recupera retorno ao início após repetir trecho', () => {
     const tracker = new LivePositionTracker(song, version)
     tracker.update(query([64, 65, 67, 72, 67, 65, 64, 62]), 4_000)

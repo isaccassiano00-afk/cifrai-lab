@@ -9,9 +9,11 @@ import type { KeyEstimate, MelodyNote, MusicalPitch } from '../types/music'
 import { downloadJson } from '../utils/download'
 import { useSongLibrary } from '../hooks/useSongLibrary'
 import { DeterministicChordRecognitionEngine } from '../music/harmonic/deterministicChordEngine'
+import { HARMONIC_SAMPLE_RATE } from '../music/harmonic/harmonicSampleRate'
 import type { HarmonicAnalysisResult } from '../types/harmonicAnalysis'
 import { HarmonicLabDiagnostics } from '../components/HarmonicLabDiagnostics'
 import { createSyntheticChordProgression } from '../music/harmonic/testSignal'
+import { ChurchVocalPanel } from '../components/ChurchVocalPanel'
 
 const EMPTY_KEY: KeyEstimate = { status: 'insufficient', primary: null, alternatives: [], evidenceMs: 0, noteCount: 0 }
 
@@ -26,7 +28,7 @@ export function LabPage() {
   const [harmonicResult, setHarmonicResult] = useState<HarmonicAnalysisResult | null>(null)
   const [sourceName, setSourceName] = useState<string>('Nenhuma fonte analisada')
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<'harmony' | 'melody'>('harmony')
+  const [tab, setTab] = useState<'harmony' | 'melody' | 'church'>('harmony')
   const inputRef = useRef<HTMLInputElement>(null)
   const abortRef = useRef<AbortController | null>(null)
   useEffect(() => () => abortRef.current?.abort(), [])
@@ -77,7 +79,7 @@ export function LabPage() {
     const controller = begin()
     setSourceName(file.name)
     try {
-      const decoded = await decodeAudioFile(file)
+      const decoded = await decodeAudioFile(file, tab === 'harmony' ? { sampleRate: HARMONIC_SAMPLE_RATE } : undefined)
       await runAnalysis(decoded.samples, decoded.sampleRate, file.name, controller)
     } catch (reason) {
       if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'Falha ao decodificar o arquivo.')
@@ -95,8 +97,9 @@ export function LabPage() {
 
   return (
     <main>
-      <div className="lab-mode-tabs" role="tablist" aria-label="Motor do laboratório"><button role="tab" aria-controls="harmony-lab-panel" aria-selected={tab === 'harmony'} className={tab === 'harmony' ? 'tab-active' : ''} disabled={isAnalyzing} onClick={() => setTab('harmony')}>Harmony</button><button role="tab" aria-controls="melody-lab-panel" aria-selected={tab === 'melody'} className={tab === 'melody' ? 'tab-active' : ''} disabled={isAnalyzing} onClick={() => setTab('melody')}>Melodia / voz</button></div>
-      <section className="lab-hero">
+      <div className="lab-mode-tabs" role="tablist" aria-label="Motor do laboratório">{(['harmony', 'melody', 'church'] as const).map((mode) => <button key={mode} role="tab" aria-selected={tab === mode} aria-controls={`${mode}-lab-panel`} className={tab === mode ? 'tab-active' : ''} disabled={isAnalyzing} onClick={() => setTab(mode)}>{({ harmony: 'Harmony', melody: 'Melodia / voz', church: 'Church Vocal' })[mode]}</button>)}</div>
+      {tab === 'church' && <ChurchVocalPanel />}
+      {tab !== 'church' && <section className="lab-hero">
         <div>
           <span className="phase-badge">Laboratório repetível</span>
           <h1>Teste o motor<br /><em>sem o microfone.</em></h1>
@@ -120,7 +123,7 @@ export function LabPage() {
           {isAnalyzing && <><div className="progress"><i style={{ width: `${progress * 100}%` }} /></div><button className="button-quiet" onClick={() => { abortRef.current?.abort(); setAnalyzing(false) }}>Cancelar análise</button></>}
           {error && <p className="error-message" role="alert">{error}</p>}
         </div>
-      </section>
+      </section>}
 
       {tab === 'harmony' && <div role="tabpanel" id="harmony-lab-panel" aria-label="Harmony">{harmonicResult ? <HarmonicLabDiagnostics result={harmonicResult} /> : <section className="panel harmonic-lab"><h2>Harmony</h2><p className="empty-copy">Selecione um áudio para inspecionar waveform, espectrograma, chroma, HPCP, baixo e eventos consolidados. O sinal sintético valida o pipeline, mas não mede precisão em música real.</p></section>}</div>}
       {tab === 'melody' && <div role="tabpanel" id="melody-lab-panel" aria-label="Melodia / voz"><section className="analysis-grid">

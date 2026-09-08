@@ -67,7 +67,8 @@ export class MelodyTracker {
   }
 
   flush(timestamp = performance.now()): MelodyNote | null {
-    if (this.active) this.active.lastSeenAt = Math.max(this.active.lastSeenAt, timestamp)
+    // Stopping capture is not further evidence that the last pitch continued.
+    if (this.active) this.active.lastSeenAt = Math.min(this.active.lastSeenAt, timestamp)
     return this.finishActive()
   }
 
