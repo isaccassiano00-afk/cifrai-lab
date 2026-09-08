@@ -1,4 +1,5 @@
 import { getPitchClass, midiToFrequency, midiToNoteParts } from '../../music/noteUtils'
+import { validateSong } from '../validators/songValidator'
 import type { MelodyNote } from '../../types/music'
 import type {
   HarmonyEvent,
@@ -130,7 +131,7 @@ export function createSong(input: CreateSongInput): Song {
     validationNotes: input.validated ? 'Referência marcada como revisada no cadastro.' : 'Requer revisão musical antes de uso como referência oficial.',
     createdAt: now,
   }
-  return {
+  return validateSong({
     id: songId,
     title,
     ...(input.artist?.trim() ? { artist: input.artist.trim() } : {}),
@@ -150,5 +151,5 @@ export function createSong(input: CreateSongInput): Song {
     savedReharmonizations: [],
     createdAt: now,
     updatedAt: now,
-  }
+  })
 }

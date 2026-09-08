@@ -1,42 +1,60 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import type { HarmonicGroundTruth } from '../../types/harmonicAnalysis'
 import { DeterministicChordRecognitionEngine } from './deterministicChordEngine'
-import { evaluateHarmonicGolden } from './goldenMetrics'
-
-interface PrivateFixture extends HarmonicGroundTruth { audioFile: string; minimumRootAccuracy?: number }
-
-function decodePcm16Wav(path: string): { samples: Float32Array; sampleRate: number } {
-  const bytes = readFileSync(path)
-  if (bytes.toString('ascii', 0, 4) !== 'RIFF' || bytes.toString('ascii', 8, 12) !== 'WAVE') throw new Error(`WAV inválido: ${path}`)
-  let offset = 12, format = 0, channels = 0, sampleRate = 0, bits = 0, dataOffset = 0, dataLength = 0
-  while (offset + 8 <= bytes.length) {
-    const id = bytes.toString('ascii', offset, offset + 4), size = bytes.readUInt32LE(offset + 4), body = offset + 8
-    if (id === 'fmt ') { format = bytes.readUInt16LE(body); channels = bytes.readUInt16LE(body + 2); sampleRate = bytes.readUInt32LE(body + 4); bits = bytes.readUInt16LE(body + 14) }
-    if (id === 'data') { dataOffset = body; dataLength = size; break }
-    offset = body + size + (size % 2)
-  }
-  if (format !== 1 || bits !== 16 || !channels || !dataOffset) throw new Error('O runner privado aceita WAV PCM 16-bit mono/stereo.')
-  const frameCount = dataLength / (channels * 2), samples = new Float32Array(frameCount)
-  for (let frame = 0; frame < frameCount; frame += 1) for (let channel = 0; channel < channels; channel += 1) samples[frame] = (samples[frame] ?? 0) + bytes.readInt16LE(dataOffset + (frame * channels + channel) * 2) / 32768 / channels
-  return { samples, sampleRate }
-}
+import { evaluateHarmonicGolden, normalizeGroundTruth } from './goldenMetrics'
+import { loadPrivateFixture, regressionFailures } from './privateGoldenFixtures'
 
 const enabled = process.env.PRIVATE_AUDIO_GOLDEN === '1'
 describe.skipIf(!enabled)('goldens privados de áudio real/licenciado', () => {
   const directory = resolve(process.cwd(), 'test-audio-private')
   it('mede todos os fixtures sem versionar áudio', async () => {
     expect(existsSync(directory), 'Crie test-audio-private/ conforme docs/harmonic-testing.md').toBe(true)
-    const fixtures = readdirSync(directory).filter((name) => name.endsWith('.golden.json'))
+    const fixtures = readdirSync(directory).filter((name) => name.endsWith('.golden.json')).sort()
     expect(fixtures.length, 'Nenhum *.golden.json privado encontrado').toBeGreaterThan(0)
+    const reportsDirectory = resolve(directory, 'reports')
+    mkdirSync(reportsDirectory, { recursive: true })
+    const runDirectory = mkdtempSync(resolve(reportsDirectory, `${new Date().toISOString().replaceAll(':', '-')}-`))
+    const engineFiles = ['deterministicChordEngine', 'harmonicSampleRate', 'fft', 'chromaExtractor', 'chordVocabulary', 'polyphonicKeyDetector', 'beatTracker', 'temporalSmoothing', 'chordEventConsolidator', 'structureDetector']
+    const sourceHash = createHash('sha256')
+    for (const filename of engineFiles) sourceHash.update(filename).update(readFileSync(new URL(`./${filename}.ts`, import.meta.url)))
+    const engineSourceSha256 = sourceHash.digest('hex')
+    const summaries: unknown[] = []
+    const failures: string[] = []
     for (const name of fixtures) {
-      const fixture = JSON.parse(readFileSync(resolve(directory, name), 'utf8')) as PrivateFixture
-      const audio = decodePcm16Wav(resolve(directory, fixture.audioFile))
-      const result = await new DeterministicChordRecognitionEngine().analyze(audio.samples, audio.sampleRate, fixture.audioFile)
-      const metrics = evaluateHarmonicGolden(result, fixture)
-      console.info('[HarmonicGolden]', { fixture: name, ...metrics, events: result.chordEvents.map((event) => `${(event.startMs / 1000).toFixed(2)}:${event.chord}`), performance: result.metrics })
-      expect(metrics.rootAccuracy).toBeGreaterThanOrEqual(fixture.minimumRootAccuracy ?? .35)
+      try {
+        const { fixture, audio, audioSha256, referenceSha256 } = loadPrivateFixture(directory, name)
+        const result = await new DeterministicChordRecognitionEngine().analyze(audio.samples, audio.sampleRate, fixture.audioFile)
+        const metrics = evaluateHarmonicGolden(result, fixture)
+        const gates = regressionFailures(fixture, metrics)
+        const warnings = [
+          ...(!fixture.timeUnit ? ['Unidade legada: milissegundos. Declare timeUnit nos próximos fixtures.'] : []),
+          ...(!fixture.provenance ? ['Origem não documentada: não contar como evidência de gravação real autorizada.'] : []),
+          ...(!fixture.minimumMetrics && fixture.minimumRootAccuracy === undefined ? ['Somente medição: nenhum critério de aceitação musical definido.'] : []),
+          ...(fixture.minimumRootAccuracy !== undefined ? ['minimumRootAccuracy legado: um limite baixo não comprova qualidade do produto.'] : []),
+        ]
+        const report = {
+          schemaVersion: 2, metricProtocol: 'exact-annotated-duration-v2', fixture: name, engine: result.engine,
+          engineSourceSha256, runLabel: process.env.HARMONIC_GOLDEN_LABEL ?? null,
+          audioSha256, referenceSha256, timeUnit: 'milliseconds', provenance: fixture.provenance ?? null,
+          warnings, regressionFailures: gates, acceptance: fixture.minimumMetrics || fixture.minimumRootAccuracy !== undefined ? gates.length ? 'failed' : 'regression-gates-passed' : 'measurement-only',
+          metrics, performance: result.metrics, reference: normalizeGroundTruth(fixture),
+          key: result.key, beat: result.beat, events: result.chordEvents,
+          limitations: result.limitations,
+        }
+        writeFileSync(resolve(runDirectory, `${name}.report.json`), `${JSON.stringify(report, null, 2)}\n`)
+        summaries.push({ fixture: name, audioSha256, referenceSha256, metrics, acceptance: report.acceptance, warnings })
+        failures.push(...gates.map((failure) => `${name}: ${failure}`))
+        console.info('[HarmonicGolden]', { fixture: name, ...metrics, acceptance: report.acceptance, warnings, performance: result.metrics })
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        failures.push(`${name}: ${message}`)
+        summaries.push({ fixture: name, error: message })
+      }
     }
+    writeFileSync(resolve(runDirectory, 'summary.json'), `${JSON.stringify({ metricProtocol: 'exact-annotated-duration-v2', engineSourceSha256, runLabel: process.env.HARMONIC_GOLDEN_LABEL ?? null, generatedAt: new Date().toISOString(), fixtures: summaries, failures }, null, 2)}\n`)
+    console.info('[HarmonicGolden] Relatório privado:', runDirectory)
+    expect(failures, `Relatórios preservados em ${runDirectory}`).toEqual([])
   }, 120_000)
 })

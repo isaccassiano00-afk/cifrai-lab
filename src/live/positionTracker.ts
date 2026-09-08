@@ -34,6 +34,7 @@ export class LivePositionTracker {
   private recoveryHits = 0
   private resyncCount = 0
   private lastRecovery: string | null = null
+  private confirmedTransposition = 0
 
   constructor(private readonly song: Song, private readonly version: SongVersion) {
     this.reference = songVersionToReference(song, version)
@@ -45,6 +46,7 @@ export class LivePositionTracker {
     this.failures = 0
     this.recoveryCandidate = null
     this.recoveryHits = 0
+    this.confirmedTransposition = 0
     if (countAsResync) {
       this.resyncCount += 1
       this.lastRecovery = new Date().toISOString()
@@ -70,15 +72,15 @@ export class LivePositionTracker {
     const startedAt = performance.now()
     const lastNote = query.normalizedEvents.at(-1)
     const silenceMs = lastNote ? Math.max(0, nowMs - (lastNote.timestamp + lastNote.durationMs)) : Number.POSITIVE_INFINITY
-    if (query.events.length < this.matcher.minimumQueryEvents) return this.snapshot('searching', query, 1, 0, 0, startedAt)
-    if (silenceMs > 900 && this.position !== null) return this.snapshot('paused', query, 1, 0, 1, startedAt)
+    if (query.events.length < this.matcher.minimumQueryEvents) return this.snapshot('searching', query, 1, 0, this.confirmedTransposition, startedAt)
+    if (silenceMs > 900 && this.position !== null) return this.snapshot('paused', query, 1, 0, this.confirmedTransposition, startedAt)
 
     const evaluation = this.matcher.evaluate(query, [this.reference])
     const match = evaluation.best
     if (!match || match.similarity < 0.55) {
       this.failures += 1
       if (this.failures >= 3) this.confidence *= 0.65
-      return this.snapshot(this.position === null ? 'searching' : this.confidence < 0.35 ? 'lost' : 'uncertain', query, 1, match?.normalizedCost ?? 1, match?.estimatedTransposition ?? 0, startedAt)
+      return this.snapshot(this.position === null ? 'searching' : this.confidence < 0.35 ? 'lost' : 'uncertain', query, 1, match?.normalizedCost ?? 1, this.confirmedTransposition, startedAt)
     }
     this.failures = 0
     const candidate = match.matchedEndIndex
@@ -109,7 +111,9 @@ export class LivePositionTracker {
     })
     const tempoFactor = clamp(median(tempoRatios), 0.35, 2.5)
     const transposition = detectAlignedTransposition(query, this.reference.sequence, match)
-    return this.snapshot(this.position === null ? 'searching' : match.similarity >= 0.7 ? 'synced' : 'uncertain', query, tempoFactor, match.normalizedCost, transposition.semitones, startedAt)
+    // A pause or an unconfirmed recovery supplies no new key evidence.
+    if (this.position === candidate && match.similarity >= 0.7) this.confirmedTransposition = transposition.semitones
+    return this.snapshot(this.position === null ? 'searching' : match.similarity >= 0.7 ? 'synced' : 'uncertain', query, tempoFactor, match.normalizedCost, this.confirmedTransposition, startedAt)
   }
 
   private snapshot(

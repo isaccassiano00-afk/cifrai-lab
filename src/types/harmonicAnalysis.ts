@@ -107,6 +107,9 @@ export interface HarmonicAnalysisUpdate {
   phase: 'preprocessing' | 'features' | 'smoothing' | 'structure' | 'complete'
   currentChord: ChordCandidate | null
   key: PolyphonicKeyEstimate | null
+  chordEvents?: ChordEvent[]
+  elapsedMs?: number
+  totalMs?: number
 }
 
 export interface ChordRecognitionEngine {
@@ -116,10 +119,13 @@ export interface ChordRecognitionEngine {
     sampleRate: number,
     sourceName?: string,
     onUpdate?: (update: HarmonicAnalysisUpdate) => void,
+    signal?: AbortSignal,
   ): Promise<HarmonicAnalysisResult>
 }
 
 export interface HarmonicGroundTruth {
+  /** Legacy references without a unit use milliseconds. New references should be explicit. */
+  timeUnit?: 'seconds' | 'milliseconds'
   key: string
   mode?: 'major' | 'minor'
   chords: Array<{ start: number; end: number; chord: string }>
@@ -128,10 +134,15 @@ export interface HarmonicGroundTruth {
 export interface HarmonicGoldenMetrics {
   keyAccuracy: number
   chordAccuracy: number
-  rootAccuracy: number
-  qualityAccuracy: number
+  rootAccuracy: number | null
+  qualityAccuracy: number | null
   weightedChordSymbolRecall: number
-  meanBoundaryErrorMs: number
+  meanBoundaryErrorMs: number | null
   falseChangesPerMinute: number
   referenceDurationMs: number
+  annotatedDurationMs: number
+  evaluatedHarmonicDurationMs: number
+  matchedBoundaryCount: number
+  missedBoundaryCount: number
+  extraBoundaryCount: number
 }

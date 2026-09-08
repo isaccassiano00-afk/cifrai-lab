@@ -121,6 +121,8 @@ export function AdminLibraryPage({ onNavigate }: { onNavigate: (path: string) =>
   const [capturing, setCapturing] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const saveInFlight = useRef(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const stopAnalysis = analysis.stop
   useEffect(() => () => { void stopAnalysis() }, [stopAnalysis])
@@ -147,11 +149,15 @@ export function AdminLibraryPage({ onNavigate }: { onNavigate: (path: string) =>
     else setMessage(`${converted.length} eventos capturados; revise antes de validar.`)
   }
   const importFile = async (file: File) => {
+    setError(null); setMessage(null)
     try {
       const extension = file.name.split('.').at(-1)?.toLowerCase()
       if (extension === 'json') {
         const songs = importSongsFromJson(await file.text())
-        await saveSongs(songs); await library.refresh(); setMessage(`${songs.length} música(s) importada(s).`); return
+        await saveSongs(songs)
+        const refreshed = await library.refresh()
+        setMessage(`${songs.length} música(s) importada(s) neste dispositivo.${refreshed ? '' : ' A listagem não pôde ser atualizada; tente abrir a biblioteca novamente.'}`)
+        return
       }
       if (extension === 'mid' || extension === 'midi') {
         const result = importMidi(await file.arrayBuffer())
@@ -171,6 +177,9 @@ export function AdminLibraryPage({ onNavigate }: { onNavigate: (path: string) =>
     setValidated(false)
   }
   const save = async () => {
+    if (saveInFlight.current) return
+    saveInFlight.current = true
+    setSaving(true); setError(null); setMessage(null)
     try {
       const arranged = reflow(events, bpm)
       const sections = parseSections(sectionsText, arranged)
@@ -184,14 +193,29 @@ export function AdminLibraryPage({ onNavigate }: { onNavigate: (path: string) =>
       await saveSong(song)
       const persisted = await getSong(song.id)
       if (!persisted) throw new Error('A gravação no IndexedDB não pôde ser confirmada.')
-      await library.refresh(); setMessage(`“${song.title}” salva e confirmada neste dispositivo com ${arranged.length} eventos.`); setTitle('')
+      const refreshed = await library.refresh()
+      setMessage(`“${song.title}” salva e confirmada neste dispositivo com ${arranged.length} eventos.${refreshed ? '' : ' A listagem não pôde ser atualizada; tente abrir a biblioteca novamente.'}`)
+      setTitle('')
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Não foi possível salvar a música.') }
+    finally { saveInFlight.current = false; setSaving(false) }
+  }
+
+  const loadDataset = async () => {
+    setError(null); setMessage(null)
+    try {
+      await saveSongs(createTechnicalDataset())
+      const refreshed = await library.refresh()
+      setMessage(`Dataset técnico CC0 salvo neste dispositivo.${refreshed ? '' : ' A listagem não pôde ser atualizada.'}`)
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Não foi possível carregar o dataset técnico.') }
   }
 
   return (
     <main>
       <section className="admin-heading"><span className="phase-badge">Administrador musical</span><h1>Construa a referência.<br /><em>Revise a evidência.</em></h1><p>Conteúdo extraído automaticamente só participa do reconhecimento quando marcado como revisado.</p></section>
-      {(message || error || analysis.error) && <p className={error || analysis.error ? 'error-message phase-message' : 'success-message phase-message'}>{error ?? analysis.error ?? message}</p>}
+      {message && <p className="success-message phase-message" role="status">{message}</p>}
+      {error && <p className="error-message phase-message" role="alert">{error}</p>}
+      {analysis.error && <p className="error-message phase-message" role="alert">Captura de áudio: {analysis.error}</p>}
+      {library.error && <p className="error-message" role="alert">Biblioteca local: {library.error}</p>}
       <section className="admin-layout">
         <div className="panel metadata-form">
           <p className="eyebrow">Song</p><h2>Metadados e proveniência</h2>
@@ -207,7 +231,7 @@ export function AdminLibraryPage({ onNavigate }: { onNavigate: (path: string) =>
           {method === 'manual' && <><label>Notas no formato Nota:Duração em beats<textarea value={manual} onChange={(event) => setManual(event.target.value)} /></label><button className="button-secondary wide-button" onClick={generateManual}>Gerar eventos</button></>}
           {method === 'file' && <><input ref={fileRef} type="file" hidden accept=".json,.mid,.midi,.xml,.musicxml" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importFile(file); event.target.value = '' }} /><button className="button-secondary wide-button" onClick={() => fileRef.current?.click()}>Importar arquivo</button><p>MIDI monofônico, MusicXML score-partwise não compactado ou JSON do projeto.</p></>}
           {method === 'microphone' && <>{capturing ? <button className="button-danger wide-button" onClick={() => void finishCapture()}>Finalizar captura</button> : <button className="microphone-button" onClick={() => void startCapture()}>Gravar melodia</button>}<p>Áudio não é salvo; revise notas e oitavas abaixo.</p></>}
-          <button className="button-quiet wide-button dataset-button" onClick={() => void saveSongs(createTechnicalDataset()).then(library.refresh).then(() => setMessage('Dataset técnico CC0 carregado.'))}>Carregar dataset técnico</button>
+          <button className="button-quiet wide-button dataset-button" onClick={() => void loadDataset()}>Carregar dataset técnico</button>
         </div>
       </section>
       <section className="panel melody-editor">
@@ -219,7 +243,7 @@ export function AdminLibraryPage({ onNavigate }: { onNavigate: (path: string) =>
         <div className="panel metadata-form"><p className="eyebrow">Harmony timeline</p><h2>Progressão</h2><label>Acordes separados por |<textarea value={harmonyText} onChange={(event) => setHarmonyText(event.target.value)} /></label><p>Os acordes são ancorados proporcionalmente aos eventos melódicos, nunca à letra.</p></div>
         <div className="panel metadata-form"><p className="eyebrow">Sections</p><h2>Estrutura</h2><label>Nome:início-fim; …<textarea value={sectionsText} onChange={(event) => setSectionsText(event.target.value)} /></label><label className="validation-check"><input type="checkbox" checked={validated} onChange={(event) => setValidated(event.target.checked)} /> Revisei melodia, oitava, duração, tom, harmonia e estrutura.</label></div>
       </section>
-      <div className="admin-save"><button className="primary-cta" disabled={!title.trim() || events.length < 4} onClick={() => void save()}>SALVAR MÚSICA</button><button className="button-quiet" onClick={() => onNavigate('/library')}>Abrir biblioteca ({library.songs.length})</button><p>Salva apenas neste dispositivo (IndexedDB).</p></div>
+      <div className="admin-save"><button className="primary-cta" disabled={saving || !title.trim() || events.length < 4} onClick={() => void save()}>{saving ? 'SALVANDO…' : 'SALVAR MÚSICA'}</button><button className="button-quiet" onClick={() => onNavigate('/library')}>Abrir biblioteca ({library.songs.length})</button><p>Salva apenas neste dispositivo (IndexedDB).</p></div>
     </main>
   )
 }

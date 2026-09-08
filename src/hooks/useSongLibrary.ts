@@ -8,11 +8,14 @@ export function useSongLibrary() {
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
+    setLoading(true)
     try {
       setSongs(await listSongs())
       setError(null)
+      return true
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Não foi possível abrir o banco musical local.')
+      return false
     } finally {
       setLoading(false)
     }

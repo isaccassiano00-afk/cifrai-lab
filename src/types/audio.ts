@@ -10,6 +10,7 @@ export interface AnalysisSnapshot {
   recentNotes: MelodyNote[]
   keyEstimate: KeyEstimate
   diagnostics: AudioDiagnostics
+  rejectedMelodyEvents?: Array<{ timestamp: number; durationMs: number; midi: number; note: string; reason: string }>
   error: string | null
 }
 

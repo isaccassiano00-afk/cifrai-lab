@@ -1,3 +1,5 @@
+import type { VocalCaptureDiagnostics, VocalSignalDiagnostics } from './churchVocal'
+
 export type NoteName = string
 
 export interface PitchDetection {
@@ -56,6 +58,8 @@ export interface ProcessingMetrics {
 }
 
 export interface AudioDiagnostics extends ProcessingMetrics {
+  vocalCapture?: VocalCaptureDiagnostics
+  vocalSignal?: VocalSignalDiagnostics
   sampleRate: number
   frameSize: number
   hopSize: number
