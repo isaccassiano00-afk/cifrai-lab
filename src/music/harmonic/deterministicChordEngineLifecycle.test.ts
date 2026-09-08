@@ -42,4 +42,27 @@ describe('ciclo da análise de arquivo', () => {
     expect(partials.every((update, index) => !index || update.progress > partials[index - 1]!.progress)).toBe(true)
     expect(updates.at(-1)).toMatchObject({ phase: 'complete', progress: 1, elapsedMs: 6000, chordEvents: result.chordEvents })
   })
+
+  it('normaliza 48 kHz à mesma grade temporal de 44,1 kHz sem deslocar o acorde', async () => {
+    const engine = new DeterministicChordRecognitionEngine()
+    const chord = [{ chord: 'C', durationSeconds: 2 }]
+    const canonical = await engine.analyze(createSyntheticChordProgression(chord, 44100), 44100)
+    const converted = await engine.analyze(createSyntheticChordProgression(chord, 48000), 48000)
+    expect(converted.sampleRate).toBe(44100)
+    expect(converted.durationMs).toBe(2000)
+    expect(converted.frames.length).toBe(canonical.frames.length)
+    expect(converted.frames.map((frame) => [frame.timestampMs, frame.durationMs, frame.selectedChord])).toEqual(canonical.frames.map((frame) => [frame.timestampMs, frame.durationMs, frame.selectedChord]))
+    expect(converted.metrics.estimatedWorkingMemoryBytes).toBeGreaterThan(canonical.metrics.estimatedWorkingMemoryBytes)
+  })
+
+  it('cancela na normalização sem emitir features ou resultado final', async () => {
+    const controller = new AbortController()
+    const phases: string[] = []
+    await expect(new DeterministicChordRecognitionEngine().analyze(new Float32Array(48000), 48000, 'resample cancelado', (update) => {
+      phases.push(update.phase)
+      if (update.phase === 'preprocessing' && update.progress > 0) controller.abort()
+    }, controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
+    expect(phases).not.toContain('features')
+    expect(phases).not.toContain('complete')
+  })
 })

@@ -3,6 +3,7 @@ import { decodeAudioFile } from '../audio/audioFileDecoder'
 import { HarmonicMicrophoneCapture, type HarmonicCaptureUpdate } from '../audio/harmonicMicrophoneCapture'
 import { HarmonicChordSheet, HarmonicTimeline, HarmonicWaveform } from '../components/HarmonicTimeline'
 import { DeterministicChordRecognitionEngine } from '../music/harmonic/deterministicChordEngine'
+import { HARMONIC_SAMPLE_RATE } from '../music/harmonic/harmonicSampleRate'
 import { correctHarmonicKey, deleteChord, mergeChordWithNext, reconcileSections, renameSection, replaceChord, retainChordSelection, splitChord, transposeEvents, transposeHarmonicKey } from '../music/harmonic/editing'
 import type { ChordEvent, HarmonicAnalysisResult, HarmonicAnalysisUpdate, PolyphonicKeyEstimate } from '../types/harmonicAnalysis'
 import { downloadJson } from '../utils/download'
@@ -107,7 +108,7 @@ export function DecipherPage() {
     const { run, signal } = beginRun()
     setStatus('decoding'); setPhase('Decodificando arquivo'); setSourceName(file.name)
     try {
-      const decoded = await decodeAudioFile(file)
+      const decoded = await decodeAudioFile(file, { sampleRate: HARMONIC_SAMPLE_RATE })
       await analyze(decoded.samples, decoded.sampleRate, file.name, run, signal)
     } catch (reason) {
       if (run !== runRef.current || signal.aborted) return

@@ -6,6 +6,7 @@ import { rankChordCandidates } from './chordVocabulary'
 import { detectPolyphonicKey } from './polyphonicKeyDetector'
 import { detectHarmonicSections } from './structureDetector'
 import { smoothChordFrames } from './temporalSmoothing'
+import { HARMONIC_RESAMPLER_WORKSPACE_BYTES, HARMONIC_SAMPLE_RATE, normalizeHarmonicPcm } from './harmonicSampleRate'
 
 const percentile = (values: number[], value: number) => values.length ? [...values].sort((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * value))]! : 0
 
@@ -28,13 +29,19 @@ export class DeterministicChordRecognitionEngine implements ChordRecognitionEngi
     signal?.throwIfAborted()
     if (!Number.isFinite(sampleRate) || sampleRate < 8000 || sampleRate > 192000 || !samples.length) throw new Error('Áudio vazio ou sample rate inválido.')
     if (samples.length / sampleRate > 300) throw new Error('Analise trechos de até 5 minutos para preservar a memória do dispositivo.')
-    if (this.frameSize < 1024 || (this.frameSize & (this.frameSize - 1)) !== 0 || this.hopSize < 1 || this.hopSize > this.frameSize) throw new Error('Configuração de janela harmônica inválida.')
+    if (!Number.isInteger(this.frameSize) || !Number.isInteger(this.hopSize) || this.frameSize < 1024 || (this.frameSize & (this.frameSize - 1)) !== 0 || this.hopSize < 1 || this.hopSize > this.frameSize) throw new Error('Configuração de janela harmônica inválida.')
     const startedAt = performance.now()
+    const originalPcmBytes = samples.byteLength
+    const needsResampling = sampleRate !== HARMONIC_SAMPLE_RATE
+    const durationMs = samples.length / sampleRate * 1000
+    onUpdate?.({ progress: 0, phase: 'preprocessing', currentChord: null, key: null, elapsedMs: 0, totalMs: durationMs, chordEvents: [] })
+    samples = await normalizeHarmonicPcm(samples, sampleRate, signal, (progress) => {
+      onUpdate?.({ progress: progress * .08, phase: 'preprocessing', currentChord: null, key: null, elapsedMs: 0, totalMs: durationMs, chordEvents: [] })
+    })
+    sampleRate = HARMONIC_SAMPLE_RATE
     const extractor = new ChromaExtractor(this.frameSize)
     const frames: HarmonicFrame[] = []
     const frameTimes: number[] = []
-    const durationMs = samples.length / sampleRate * 1000
-    onUpdate?.({ progress: 0, phase: 'preprocessing', currentChord: null, key: null, elapsedMs: 0, totalMs: durationMs, chordEvents: [] })
     for (let offset = 0; offset < samples.length; offset += this.hopSize) {
       const tick = performance.now()
       const input = new Float32Array(this.frameSize)
@@ -56,7 +63,7 @@ export class DeterministicChordRecognitionEngine implements ChordRecognitionEngi
           const recent = frames.slice(-256)
           const partial = consolidateChordEvents(smoothChordFrames(recent))
           const last = partial.at(-1)
-          onUpdate({ progress: Math.min(0.68, offset / samples.length * 0.68), phase: 'features',
+          onUpdate({ progress: (needsResampling ? .08 : 0) + offset / samples.length * (needsResampling ? .6 : .68), phase: 'features',
             currentChord: last ? { ...last, score: last.confidence } : null, key: detectPolyphonicKey(recent),
             chordEvents: partial, elapsedMs: Math.min(durationMs, (offset + this.hopSize) / sampleRate * 1000), totalMs: durationMs })
         }
@@ -101,7 +108,7 @@ export class DeterministicChordRecognitionEngine implements ChordRecognitionEngi
         totalProcessingMs,
         realTimeFactor: totalProcessingMs / Math.max(1, durationMs),
         // Approximate JS arrays/candidates plus smoothing workspace, not measured heap/RSS.
-        estimatedWorkingMemoryBytes: samples.byteLength + frames.length * 4096,
+        estimatedWorkingMemoryBytes: samples.byteLength + frames.length * 4096 + (needsResampling ? originalPcmBytes + HARMONIC_RESAMPLER_WORKSPACE_BYTES : 0),
       },
       limitations: [
         'Estimativa local baseada em espectro, HPCP/chroma, baixo, contexto tonal e suavização temporal.',

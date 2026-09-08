@@ -16,7 +16,7 @@ describe.skipIf(!enabled)('goldens privados de áudio real/licenciado', () => {
     const reportsDirectory = resolve(directory, 'reports')
     mkdirSync(reportsDirectory, { recursive: true })
     const runDirectory = mkdtempSync(resolve(reportsDirectory, `${new Date().toISOString().replaceAll(':', '-')}-`))
-    const engineFiles = ['deterministicChordEngine', 'fft', 'chromaExtractor', 'chordVocabulary', 'polyphonicKeyDetector', 'beatTracker', 'temporalSmoothing', 'chordEventConsolidator', 'structureDetector']
+    const engineFiles = ['deterministicChordEngine', 'harmonicSampleRate', 'fft', 'chromaExtractor', 'chordVocabulary', 'polyphonicKeyDetector', 'beatTracker', 'temporalSmoothing', 'chordEventConsolidator', 'structureDetector']
     const sourceHash = createHash('sha256')
     for (const filename of engineFiles) sourceHash.update(filename).update(readFileSync(new URL(`./${filename}.ts`, import.meta.url)))
     const engineSourceSha256 = sourceHash.digest('hex')

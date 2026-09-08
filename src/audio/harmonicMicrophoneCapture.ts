@@ -1,4 +1,5 @@
 import { ProgressiveHarmonicAnalyzer } from '../music/harmonic/progressiveAnalyzer'
+import { HARMONIC_SAMPLE_RATE } from '../music/harmonic/harmonicSampleRate'
 import type { BeatEstimate, ChordCandidate, ChordEvent, PolyphonicKeyEstimate } from '../types/harmonicAnalysis'
 import { loadPitchWorkletModule, PITCH_WORKLET_PROCESSOR_NAME, reportWorkletFailure, WorkletStartupError } from './workletLoader'
 
@@ -42,8 +43,9 @@ export class HarmonicMicrophoneCapture {
     this.chunks = []; this.framesReceived = 0; this.sampleCount = 0
     const assertActive = () => { if (!this.active || generation !== this.generation) throw new DOMException('Captura cancelada.', 'AbortError') }
     try {
-      const context = new AudioContext({ latencyHint: 'interactive' })
+      const context = new AudioContext({ latencyHint: 'interactive', sampleRate: HARMONIC_SAMPLE_RATE })
       this.context = context
+      if (context.sampleRate !== HARMONIC_SAMPLE_RATE) throw new Error(`A análise harmônica exige ${HARMONIC_SAMPLE_RATE} Hz; o navegador disponibilizou ${context.sampleRate} Hz. Use um arquivo de áudio ou um navegador compatível.`)
       await context.resume(); assertActive()
       const { moduleUrl, inspection } = await loadPitchWorkletModule(context, window.location.href)
       assertActive()
@@ -113,7 +115,7 @@ export class HarmonicMicrophoneCapture {
         await startup; assertActive(); started = true
       }
       finally { window.clearTimeout(timer); if (generation === this.generation) this.rejectStartup = null }
-      console.info('[HarmonicCapture] Fluxo confirmado', { moduleUrl, processorName: PITCH_WORKLET_PROCESSOR_NAME, framesReceived: this.framesReceived, audioContextState: context.state })
+      console.info('[HarmonicCapture] Fluxo confirmado', { moduleUrl, processorName: PITCH_WORKLET_PROCESSOR_NAME, framesReceived: this.framesReceived, sampleRate: context.sampleRate, audioContextState: context.state })
     } catch (error) {
       if (generation === this.generation) await this.cancel()
       throw error

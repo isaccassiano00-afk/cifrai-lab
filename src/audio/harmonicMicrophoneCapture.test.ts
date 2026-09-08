@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HarmonicMicrophoneCapture } from './harmonicMicrophoneCapture'
 import { PITCH_WORKLET_PROCESSOR_NAME } from './workletLoader'
+import { HARMONIC_SAMPLE_RATE } from '../music/harmonic/harmonicSampleRate'
 
 vi.mock('./workletLoader', () => ({
   PITCH_WORKLET_PROCESSOR_NAME: 'pitch-frame-processor',
@@ -22,21 +23,25 @@ class FakeWorklet extends FakeNode {
 }
 class FakeContext {
   static instances: FakeContext[] = []
+  static forcedSampleRate: number | null = null
   state = 'running'
-  sampleRate = 48000
+  sampleRate: number
   destination = new FakeNode()
   resume = vi.fn(async () => undefined)
   close = vi.fn(async () => { this.state = 'closed' })
   createMediaStreamSource() { return new FakeNode() }
   createGain() { return Object.assign(new FakeNode(), { gain: { value: 1 } }) }
-  constructor() { FakeContext.instances.push(this) }
+  constructor(readonly options: AudioContextOptions) {
+    this.sampleRate = FakeContext.forcedSampleRate ?? options.sampleRate ?? 48000
+    FakeContext.instances.push(this)
+  }
 }
 const track = { stop: vi.fn(), onended: null as (() => void) | null }
 const stream = { getTracks: () => [track] }
 const getUserMedia = vi.fn(async () => stream)
 
 beforeEach(() => {
-  FakeContext.instances = []; FakeWorklet.instances = []; track.stop.mockClear(); track.onended = null
+  FakeContext.instances = []; FakeContext.forcedSampleRate = null; FakeWorklet.instances = []; track.stop.mockClear(); track.onended = null
   getUserMedia.mockReset().mockResolvedValue(stream)
   vi.stubGlobal('window', { isSecureContext: true, location: { href: 'http://localhost/decipher' }, setTimeout, clearTimeout })
   vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
@@ -63,6 +68,8 @@ describe('ciclo de vida do microfone harmônico', () => {
     node.emit({ type: 'frame', frame: new Float32Array(4096).fill(0.1) })
     const result = await capture.stop()
     expect(result.samples).toHaveLength(6144)
+    expect(result.sampleRate).toBe(HARMONIC_SAMPLE_RATE)
+    expect(FakeContext.instances[0]!.options.sampleRate).toBe(HARMONIC_SAMPLE_RATE)
     expect(result.samples[4095]).toBe(0)
     expect(result.samples[4096]).toBeCloseTo(0.1)
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ framesReceived: 1, chordEvents: [], key: expect.objectContaining({ status: 'insufficient' }) }))
@@ -70,6 +77,19 @@ describe('ciclo de vida do microfone harmônico', () => {
     expect(node.port.onmessage).toBeNull()
     expect(node.port.close).toHaveBeenCalledOnce()
     expect(FakeContext.instances[0]!.state).toBe('closed')
+  })
+
+  it('falha claramente e fecha contexto que ignora a taxa canônica antes de pedir microfone', async () => {
+    FakeContext.forcedSampleRate = 48000
+    const capture = new HarmonicMicrophoneCapture(vi.fn())
+    await expect(capture.start()).rejects.toThrow('exige 44100 Hz; o navegador disponibilizou 48000 Hz')
+    expect(getUserMedia).not.toHaveBeenCalled()
+    expect(FakeWorklet.instances).toHaveLength(0)
+    expect(FakeContext.instances[0]!.state).toBe('closed')
+    // A failed attempt must not leave the capture in its active state.
+    FakeContext.forcedSampleRate = null
+    await startCapture(capture)
+    await capture.cancel()
   })
 
   it('interrompe um stream que chega depois do cancelamento da permissão', async () => {

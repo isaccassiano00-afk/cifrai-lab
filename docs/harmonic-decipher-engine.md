@@ -5,7 +5,7 @@
 `/decipher` é um fluxo polifônico separado do modo monofônico de canto. O YIN continua sendo autoridade apenas para pitch monofônico; ele não participa da classificação dos acordes.
 
 ```text
-arquivo ou microfone → PCM mono → janela Hann + FFT/STFT
+arquivo ou microfone → PCM mono canônico 44,1 kHz → janela Hann + FFT/STFT
 → chroma + HPCP + chroma de baixo + fluxo espectral
 → candidatos (raiz, qualidade e baixo separados)
 → estimativa tonal polifônica → re-ranking + suavização temporal
@@ -46,11 +46,11 @@ O extrator usa FFT/Hann com redução espectral local simples, projeção ponder
 
 ## Captura progressiva e recursos
 
-- Janela 4096 / hop 2048; nenhuma classificação YIN no percurso harmônico.
-- Confirmação de mudança após 420 ms de evidência contínua (750 ms para ausência de acorde). A janela acrescenta aproximadamente85 ms em48 kHz. A interface recebe atualizações no máximo4 Hz; são latências algorítmicas, não medições microfone→alto-falante.
+- Janela 4096 / hop 2048 em 44,1 kHz; nenhuma classificação YIN no percurso harmônico. Arquivos são decodificados nessa taxa; PCM externo é normalizado por sinc com anti-alias. O microfone verifica a taxa efetiva do contexto e recusa incompatibilidade, sem mudar silenciosamente a grade FFT.
+- Confirmação de mudança após 420 ms de evidência contínua (750 ms para ausência de acorde). A janela acrescenta aproximadamente 93 ms em 44,1 kHz. A interface recebe atualizações no máximo 4 Hz; são latências algorítmicas, não medições microfone→alto-falante.
 - Tom/pulso usam até30 s de features recentes, atualizados a cada1 s. Histórico de eventos é preservado; contexto tonal ambíguo não força um modo maior.
 - Startup só termina com processor correto e primeiro frame. Erros posteriores são reportados; cancelar/navegar encerra tracks, port e AudioContext, inclusive permissão resolvida tardiamente.
-- Arquivos limitados a50 MB e5 minutos; captura limitada a5 minutos. PCM de5min em48 kHz mono custa57,6 MB, com cópia temporária adicional ao finalizar. Decodificação e arrays JS podem consumir mais: estimativa exibida não mede pico de heap/RSS.
+- Arquivos limitados a 50 MB e 5 minutos; captura limitada a 5 minutos. PCM de 5 min em 44,1 kHz mono custa 52,92 MB, com cópia temporária adicional ao finalizar. Conversão de PCM externo mantém também a entrada original e kernel de aproximadamente 0,79 MB. Decodificação e arrays JS podem consumir mais: estimativa exibida não mede pico de heap/RSS.
 - Análise de arquivo cede execução a cada24 frames e aceita AbortSignal. Ainda roda no main thread; separar num Worker é próximo passo se medições em celular demonstrarem travamento.
 - Medições de desktop e viewport estreito não certificam CPU, bateria, memória ou áudio de Android/iOS. Protocolo físico continua obrigatório para aprovação comercial.
 
