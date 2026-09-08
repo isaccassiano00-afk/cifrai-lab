@@ -1,4 +1,5 @@
 import type { Song, SongVersion } from '../../types/song'
+import { parseChord } from '../../music/harmony/chordParser'
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
@@ -17,6 +18,11 @@ function validateVersion(value: unknown): SongVersion {
     }
   })
   if (!Array.isArray(version.harmony) || !Array.isArray(version.sections)) throw new Error('Harmonia ou seções inválidas.')
+  version.harmony.forEach((event, index) => {
+    if (!event || typeof event.chord !== 'string') throw new Error(`Acorde ${index + 1} inválido: informe um símbolo musical.`)
+    try { parseChord(event.chord) }
+    catch { throw new Error(`Acorde ${index + 1} inválido: ${event.chord}`) }
+  })
   return version
 }
 
